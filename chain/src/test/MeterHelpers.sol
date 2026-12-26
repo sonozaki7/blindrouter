@@ -25,7 +25,7 @@ contract Actor {
     receive() external payable {
         if (mode == Mode.Refuse) revert("no thanks");
         if (mode == Mode.BurnGas) while (true) {}
-        if (mode == Mode.HugeAnswer) assembly { revert(0, 200000) }
+        if (mode == Mode.HugeAnswer) assembly { revert(0, 180000) }
         if (mode == Mode.CallBack) {
             tries += 1;
             (bool ok, bytes memory out) = target.call(data);

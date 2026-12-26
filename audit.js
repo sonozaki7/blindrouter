@@ -1,745 +1,462 @@
 'use strict';
 /*
- Independent check of a Trip show. A judge does not have to trust the show's server.
+ The outside auditor of a Trip show. A stranger runs it and does not have to believe the show.
 
    node audit.js                         the show at http://127.0.0.1:41160
    node audit.js http://127.0.0.1:PORT   another running show
-   node audit.js --rpc URL --contract 0x... [--from-block N]
    add --json                            print the result as JSON
 
- From the server this program takes only places and trust roots (GET /api/case).
- Every fact is rebuilt from the chain, the proof files, and this program's own checks.
+ Words used here:
+   router     the service in the middle that carries people's chats to an AI company (real-life example: OpenRouter)
+   chain      a public list of money moves that nobody can change later. A contract is a small program living on it that holds the money
+   pledge     what a router signed up to when it joined: a fingerprint of its promise, its AI company and its receipt key
+   fingerprint  a short code worked out from a text or a file (a hash). Change one letter and the code is another one
+   label      the random name of one chat. The chain knows a chat only by the fingerprint of its label
+   tab        the money held in the contract for one chat until it is billed
+   receipt    a file signed by the router's own notary (the program that holds the router's half of the connection key).
+              It shows the label and how many tokens the chat used. All other text in it is shut
+   tokens     the small pieces of text an AI company counts to make its bill
+   deposit    the money a router loses when the court finds that it overcharged. Half of it is burned (sent where nobody can get it)
 
- It knows both ways a chat can travel ("lane" in /api/case, see the top of server.js):
-   shared  each router signs its own delivery receipts: every one is checked with THAT router's key, for the AI company behind it
-   box     one notary signs that the locked box reached the router
+ From the show this program takes only what a stranger is given (GET /api/case): where the chain and the contract are, the promise,
+ the name, AI company and key of each router, and the labels with their receipt files. It works out everything else from the
+ chain's own record and from the receipts. Where the show names a number, that number is compared and never used.
+
+ Each line starts with:  ok       checked, and it is right
+                         PROBLEM  checked, and it is wrong
+                         not yet  this step of the show has not happened
+ A router that is caught padding a bill is not a PROBLEM when the app objected: that is how Trip is meant to work.
+ The program ends with code 0 only when there is no PROBLEM.
 */
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execFile } = require('child_process');
 const { ethers } = require('ethers');
-const snarkjs = require('snarkjs');
 
-const ROOT = __dirname;
-const ART = JSON.parse(fs.readFileSync(path.join(ROOT, 'chain', 'Trip.json'), 'utf8'));
-const IFACE = new ethers.Interface(ART.abi);
-const VKEY = JSON.parse(fs.readFileSync(path.join(ROOT, 'zk', 'vkey.json'), 'utf8'));
-const CODER = ethers.AbiCoder.defaultAbiCoder();
-const STATUS = ['none', 'good', 'in court', 'broke', 'left'];
+const art = name => JSON.parse(fs.readFileSync(path.join(__dirname, 'chain', name + '.json'), 'utf8'));
+const METER = art('Meter'), COURT = art('TripCourt');
+const I = new ethers.Interface(METER.abi), C = new ethers.Interface(COURT.abi);
+// Always our own copy of the checker. The show also names one, but a stranger must never run a program because a web page says so.
+const CHECKER = path.join(__dirname, 'zktls/tlsn-src/target/release/trip-zktls');
+const STATUS = ['not there', 'good', 'in court', 'overcharged', 'left'];
+const TAB = { Open: 1, Billed: 2, Objected: 3, Paid: 4, Returned: 5 };
 
+const low = x => String(x).toLowerCase();
+const same = (a, b) => low(a) === low(b);
+const eth = wei => ethers.formatEther(wei) + ' test ETH';
+const many = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+const plain = (t, max) => String(t == null ? '' : t).replace(/[^\x20-\x7e]/g, '?').slice(0, max || 200);   // words that come from the show cannot play tricks with the screen
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const hexBlock = n => '0x' + BigInt(n).toString(16);
-const asBig = x => BigInt(x);
-const asNum = x => Number(x);
-const shortAddr = a => String(a);
-const eth = w => ethers.formatEther(w);
-const lockOf = t => ethers.keccak256(CODER.encode(['uint256'], [asBig(t)]));
-const later = (a, b) => a.block > b.block || (a.block === b.block && (a.txi > b.txi || (a.txi === b.txi && a.logi > b.logi)));
-const companyName = (id, companies) => {
-  const c = (companies || []).find(x => Number(x.id) === Number(id));
-  return c ? c.name : ('company ' + id);
-};
+class StartedOver extends Error {}
 
-function parseArgs(argv) {
-  const out = { json: false, rpc: null, contract: null, fromBlock: null, url: null };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--json') out.json = true;
-    else if (a === '--rpc') out.rpc = argv[++i];
-    else if (a === '--contract') out.contract = argv[++i];
-    else if (a === '--from-block') out.fromBlock = Number(argv[++i]);
-    else if (!a.startsWith('-') && !out.url) out.url = a;
-  }
+// Does the same work for every item, a few at a time.
+async function each(list, atOnce, work) {
+  const out = new Array(list.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(atOnce, list.length) }, async () => { while (i < list.length) { const k = i++; out[k] = await work(list[k], k); } }));
   return out;
 }
-
-async function fetchJson(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('could not read ' + url + ' (' + r.status + ')');
-  return r.json();
-}
-async function fetchBytes(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('could not download ' + url + ' (' + r.status + ')');
+async function download(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('the show answered ' + r.status);
   return Buffer.from(await r.arrayBuffer());
 }
+const readCase = async show => JSON.parse((await download(show + '/api/case')).toString('utf8'));
 
-function makeRpc(rpcUrl) {
-  let id = 0;
-  return async (method, params) => {
-    const r = await fetch(rpcUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params: params || [] }),
-    });
-    const j = await r.json();
-    if (j.error) throw new Error(j.error.message || 'the chain returned an error');
-    return j.result;
-  };
+// ---------------------------------------------------------------- the receipt
+// Runs the zkTLS checker on one file. The values are joined to their names with "=", so a value from the show can never count as a setting.
+const check = (file, ca, key, host, label) => new Promise(done => execFile(CHECKER,
+  ['verify', '--proof=' + file, '--ca=' + ca, '--notary-key=' + key, '--host=' + host, '--link=' + label], { timeout: 30000, maxBuffer: 8 << 20 },
+  (err, out, errOut) => done(!err && /^PROOF HOLDS/.test(out) ? { holds: true, text: String(out) } : { holds: false, why: plain(String(errOut || (err && err.message) || out).trim().split('\n').pop().replace(/^Error: /, '')) })));
+
+// A usage part may hold numbers and names of numbers, nothing else.
+const onlyNumbers = o => o !== null && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, v]) => /^[a-z_]{1,40}$/.test(k) && (v === null || (typeof v === 'number' && Number.isFinite(v)) || onlyNumbers(v)));
+
+// Reads what the checker printed. Returns the proven tokens, or says what is wrong with the receipt.
+function readReceipt(text, label) {
+  text = text.replace(/\r\n/g, '\n');
+  const a = text.indexOf('\n--- what was sent'), b = text.indexOf('\n--- what came back ---');
+  if (a < 0 || b < a) return { why: 'the checker printed something this auditor does not know' };
+  const shown = s => s.replace(/\u2588+/g, '\n').split('\n').map(x => x.trim()).filter(Boolean);     // a shut byte is printed as a block
+  const answer = /^ *answer: +"usage":(\{.*\})\s*$/m.exec(text.slice(0, a));
+  if (!answer) return { why: 'the open part of the answer is not the usage' };
+  let usage; try { usage = JSON.parse(answer[1]); } catch (e) { return { why: 'the usage cannot be read' }; }
+  if (!onlyNumbers(usage)) return { why: 'the usage holds more than numbers' };
+  const tokens = usage.total_tokens;
+  if (!Number.isSafeInteger(tokens) || tokens < 1) return { why: 'the usage does not say how many tokens in all' };
+  const sent = text.slice(text.indexOf('\n', a + 1) + 1, b), cut = sent.indexOf('\n\n');
+  if (cut < 0) return { why: 'the request in it cannot be read' };
+  const head = shown(sent.slice(0, cut)), body = shown(sent.slice(cut));
+  const odd = head.slice(1).find(l => !/^(host|accept-encoding|connection|content-type|content-length): *[\w.\/:; =-]*$/i.test(l) && !/^authorization: *(Bearer)?$/i.test(l));
+  if (!/^POST \/[\w\/.-]* HTTP\/1\.1$/.test(head[0] || '') || odd) return { why: 'the request shows a line that should be shut' };
+  if (body.length !== 1 || body[0] !== label) return { why: 'the chat shows more than the label' };
+  const back = shown(text.slice(b + 1).split('\n').slice(1).join('\n'));
+  if (back[0] !== 'HTTP/1.1 200 OK') return { why: 'the AI company did not answer "200 OK"' };
+  if (back.length !== 2 || back[1] !== '"usage":' + answer[1]) return { why: 'the answer shows more than the usage' };
+  return { tokens };
 }
 
-function runVerify(bin, args) {
-  return new Promise(resolve => {
-    execFile(bin, args, { timeout: 20000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout, stderr) => {
-      resolve({
-        code: err ? (err.code === 'ENOENT' ? 127 : (typeof err.code === 'number' ? err.code : 1)) : 0,
-        out: String(stdout || ''),
-        err: String(stderr || (err && err.message) || ''),
-      });
-    });
-  });
-}
-
-function parseProofTime(text) {
-  const m = /time:\s+(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2})\s*UTC/.exec(text);
-  if (!m) return null;
-  const t = Date.parse(m[1].replace(' ', 'T') + 'Z');
-  return Number.isFinite(t) ? Math.floor(t / 1000) : null;
-}
-
-function undoEthProof(a, b, c) {
-  const s = x => asBig(x).toString();
-  return {
-    pi_a: [s(a[0]), s(a[1]), '1'],
-    pi_b: [[s(b[0][1]), s(b[0][0])], [s(b[1][1]), s(b[1][0])], ['1', '0']],
-    pi_c: [s(c[0]), s(c[1]), '1'],
-    protocol: 'groth16',
-    curve: 'bn128',
-  };
-}
-
-function eventMentionsTripwire(ev, tripwire) {
-  const t = asBig(tripwire);
-  const dec = t.toString();
-  const hex = t.toString(16);
-  const pad = hex.padStart(64, '0');
-  const blob = ((ev.raw.topics || []).join('') + (ev.raw.data || '')).toLowerCase();
-  if (blob.includes(pad)) return true;
-  const o = ev.obj;
-  for (const v of Object.values(o)) {
-    if (v == null) continue;
-    if (typeof v === 'bigint' || typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v))) {
-      try { if (asBig(v) === t) return true; } catch (e) { /* not a number */ }
-    }
-    const s = String(v).toLowerCase();
-    if (s === dec || s === hex || s === '0x' + hex || s.includes(dec)) return true;
-  }
-  return false;
-}
-
-function changeOneChar(link) {
-  const chars = link.split('');
-  for (let i = chars.length - 1; i >= 0; i--) {
-    if (/[0-9a-z]/i.test(chars[i])) {
-      chars[i] = chars[i] === '0' ? '1' : '0';
-      return chars.join('');
-    }
-  }
-  return link + '0';
-}
-
-async function closeSnark() {
-  try { if (globalThis.curve_bn128) await globalThis.curve_bn128.terminate(); } catch (e) { /* already closed */ }
-}
-
-async function audit(opts) {
-  const lines = [];
-  const checks = [];
-  let tmpDir = null;
-  const say = (kind, text) => {
-    checks.push({ kind, text });
-    lines.push('  ' + kind.padEnd(4, ' ') + '  ' + text);
-  };
-  const ok = t => say('ok', t);
-  const fail = t => say('FAIL', t);
-  const skip = t => say('skip', t);
-
-  let sharedLane = false;                                                        // which way the chats travelled, for the closing words
-  const summary = {
-    company: null, tripwires: 0, proofs: 0, court: 'no ruling yet', payouts: [], burned: 0n,
-  };
-
+// ---------------------------------------------------------------- the audit
+async function audit(show) {
+  const lines = [], add = kind => text => { lines.push({ kind, text }); };
+  const ok = add('ok'), problem = add('PROBLEM'), notYet = add('not yet');
+  const total = { opened: 0, billed: 0, padded: 0, receipts: 0, verdicts: [], paid: 0n, burned: 0n };
+  const result = () => ({ lines, total });
+  let tmp = null;
   try {
-    let showUrl = null, caseInfo = null, rpcUrl, contract, fromBlock, companies = [], trap = null, zktls = null, deliveries = [], shared = false;
-
-    if (opts.rpc && opts.contract) {
-      rpcUrl = opts.rpc;
-      contract = opts.contract;
-      fromBlock = opts.fromBlock == null ? 0 : opts.fromBlock;
-    } else {
-      showUrl = (opts.url || 'http://127.0.0.1:41160').replace(/\/+$/, '');
-      caseInfo = await fetchJson(showUrl + '/api/case');
-      rpcUrl = caseInfo.rpc;
-      contract = caseInfo.contract;
-      fromBlock = opts.fromBlock == null ? Number(caseInfo.fromBlock || 0) : opts.fromBlock;
-      companies = caseInfo.companies || [];
-      trap = caseInfo.trap;
-      zktls = caseInfo.zktls;
-      deliveries = caseInfo.deliveries || [];
-      shared = sharedLane = caseInfo.lane === 'shared';
-    }
-
-    if (!rpcUrl || !contract) {
-      fail('no chain address or contract was given');
-      return finish();
-    }
-
-    const rpc = makeRpc(rpcUrl);
-    const call = async (fn, args) => {
-      const data = IFACE.encodeFunctionData(fn, args || []);
-      const raw = await rpc('eth_call', [{ to: contract, data }, 'latest']);
-      if (!raw || raw === '0x') throw new Error('the contract did not answer ' + fn);
-      return IFACE.decodeFunctionResult(fn, raw);
+    const given = await readCase(show);
+    if (!ethers.isAddress(given.contract) || !Array.isArray(given.routers) || !Array.isArray(given.chats)) { problem('the show does not say where its contract, routers and receipts are'); return result(); }
+    const contract = ethers.getAddress(given.contract), fromBlock = Number(given.fromBlock);
+    let id = 0;
+    const rpc = async (method, params) => {
+      const r = await fetch(given.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params: params || [] }), signal: AbortSignal.timeout(30000) });
+      const j = await r.json(); if (j.error) throw new Error('the chain said: ' + plain(j.error.message)); return j.result;
     };
 
-    // 1. The contract exists, and the three roles are different people.
-    let code;
-    try { code = await rpc('eth_getCode', [contract, 'latest']); }
-    catch (e) { fail('the chain at ' + rpcUrl + ' did not answer: ' + e.message); return finish(); }
-    if (!code || code === '0x' || code === '0x0') {
-      fail('there is no contract at ' + contract);
-      return finish();
-    }
+    // ---- 1. one moment in time: everything below is read as it was at this block, so a running show cannot confuse the sums
+    let top;
+    try { top = await rpc('eth_getBlockByNumber', ['latest', false]); } catch (e) { problem('the chain does not answer: ' + plain(e.message)); return result(); }
+    const now = await rpc('eth_getBlockByNumber', ['pending', false]).then(b => Math.max(Number(b.timestamp), Number(top.timestamp))).catch(() => Number(top.timestamp));
+    const at = top.number;
+    const readFrom = async (iface, to, fn, args, block) => iface.decodeFunctionResult(fn, await rpc('eth_call', [{ to, data: iface.encodeFunctionData(fn, args || []) }, block || at]));
+    const read = (fn, args) => readFrom(I, contract, fn, args);
 
-    let courier, court, watcher, verifier, exitDelay, burnPercent, burnAddress;
+    // ---- 2. the contract is really the one whose source is in chain/src/Meter.sol. Without this, nothing it says is worth anything
+    const code = await rpc('eth_getCode', [contract, at]);
+    if (code === '0x') { problem('there is no contract at ' + contract); return result(); }
+    let app, court, billSeconds, objectSeconds, exitDelay;
     try {
-      courier = (await call('courier'))[0];
-      court = (await call('court'))[0];
-      watcher = (await call('watcher'))[0];
-      verifier = (await call('verifier'))[0];
-      exitDelay = asNum((await call('exitDelay'))[0]);
-      burnPercent = asBig((await call('BURN_PERCENT'))[0]);
-      burnAddress = (await call('BURN_ADDRESS'))[0];
-    } catch (e) {
-      fail('the address ' + contract + ' is not the Trip contract (' + e.message + ')');
-      return finish();
-    }
-    ok('the contract is on the chain at ' + contract);
-    ok('the app\'s account (named "courier" in the contract) ' + shortAddr(courier) + ', court ' + shortAddr(court) + ', watcher ' + shortAddr(watcher) +
-      ', proof checker ' + shortAddr(verifier) + ', wait after leaving: ' + exitDelay + ' seconds');
-    ok('after a broken promise, ' + burnPercent + ' percent of the deposit is sent to ' + burnAddress + ', an address nobody controls');
-    const roles = [courier, court, watcher].map(a => String(a).toLowerCase());
-    if (new Set(roles).size === 3) ok('the app\'s account, the court and the watcher are three different addresses');
-    else fail('the app\'s account, the court and the watcher are not three different addresses: ' + roles.join(', '));
-
-    // Read every event from the starting block.
-    let rawLogs;
-    try {
-      rawLogs = await rpc('eth_getLogs', [{ address: contract, fromBlock: hexBlock(fromBlock), toBlock: 'latest' }]);
-    } catch (e) {
-      fail('could not read the chain record: ' + e.message);
-      return finish();
-    }
-    const events = [];
-    for (const log of rawLogs) {
-      let parsed;
-      try { parsed = IFACE.parseLog(log); } catch (e) { continue; }
-      if (!parsed) continue;
-      const obj = parsed.args.toObject();
-      events.push({
-        name: parsed.name,
-        obj,
-        at: obj.at != null ? asNum(obj.at) : null,
-        block: asNum(BigInt(log.blockNumber)),
-        txi: asNum(BigInt(log.transactionIndex)),
-        logi: asNum(BigInt(log.logIndex)),
-        tx: log.transactionHash,
-        raw: log,
-      });
-    }
-    events.sort((a, b) => a.block - b.block || a.txi - b.txi || a.logi - b.logi);
-
-    const promised = events.filter(e => e.name === 'Promised');
-    const sealed = events.filter(e => e.name === 'Sealed');
-    const answered = events.filter(e => e.name === 'Answered');
-    const early = events.filter(e => e.name === 'Early');
-    const tripped = events.filter(e => e.name === 'Tripped');
-    const claimed = events.filter(e => e.name === 'Claimed');
-    const opened = events.filter(e => e.name === 'CaseOpened');
-    const ruled = events.filter(e => e.name === 'Ruled');
-    const paid = events.filter(e => e.name === 'Paid');
-    const burned = events.filter(e => e.name === 'Burned');
-    const lapsed = events.filter(e => e.name === 'Lapsed');
-    const leaving = events.filter(e => e.name === 'Leaving');
-    const left = events.filter(e => e.name === 'Left');
-
-    const sealedByFp = new Map();
-    for (const e of sealed) sealedByFp.set(asBig(e.obj.fingerprint).toString(), e);
-    const answeredByFp = new Map();
-    for (const e of answered) {
-      const k = asBig(e.obj.fingerprint).toString();
-      if (!answeredByFp.has(k)) answeredByFp.set(k, []);
-      answeredByFp.get(k).push(e);
-    }
-    const keepOf = new Map();
-    for (const e of promised) keepOf.set(asNum(e.obj.provider), asNum(e.obj.keepSeconds));
-
-    // 2. Each company: deposit, promised seconds, and the money still in the contract.
-    const ids = [...new Set(promised.map(e => asNum(e.obj.provider)))].sort((a, b) => a - b);
-    if (companies.length) {
-      for (const c of companies) if (!ids.includes(Number(c.id))) ids.push(Number(c.id));
-      ids.sort((a, b) => a - b);
-    }
-    if (shared) {
-      const keys = companies.map(c => String(c.notaryKey).toLowerCase());
-      if (new Set(keys).size === keys.length) ok('each router signs its receipts with a key of its own: ' + keys.length + ' different keys');
-      else fail('two routers share one receipt key, so a receipt does not show which of them signed it');
-    }
-    let expectBal = 0n;
-    let moneyOk = true;
-    for (const id of ids) {
-      const pr = promised.find(e => asNum(e.obj.provider) === id);
-      let p;
-      try { p = await call('providers', [id]); }
-      catch (e) { fail('could not read company ' + id + ' from the contract'); moneyOk = false; continue; }
-      const bond = asBig(p.bond);
-      const status = asNum(p.status);
-      const keepSeconds = asNum(p.keepSeconds);
-      const each = asBig(p.each);
-      const rest = asBig(p.rest);
-      const burnLeft = asBig(p.burn);
-      const name = companyName(id, companies);
-      if (!pr) fail(name + ' is listed but never put down a deposit');
-      else ok(name + ' put down ' + eth(pr.obj.bond) + ' test ETH and promised the chat is gone after ' + asNum(pr.obj.keepSeconds) + ' seconds');
-      // The lock: the show says which key each router's chats are locked for. That key must be part of what the router pledged on the chain.
-      const co0 = companies.find(x => Number(x.id) === id);
-      if (pr && shared) {
-        // The shared connection: the pledge names the one AI company the chats go to and the key the router signs its receipts with.
-        if (!co0 || !co0.ai || !co0.notaryKey) fail(name + ': the show does not say where its chats go or which key signs its receipts');
-        else if (ethers.id(caseInfo.promise + ' Sent only to ' + co0.ai + '. Receipts signed with ' + co0.notaryKey).toLowerCase() === String(pr.obj.pledgeHash).toLowerCase())
-          ok(name + ' pledged on the chain that its chats go only to ' + co0.ai + ' and which key signs its receipts: the show cannot swap in another company or key');
-        else fail(name + ': the AI company and receipt key the show names (' + co0.ai + ', ' + co0.notaryKey + ') are not the ones in its pledge on the chain');
-      } else if (pr && caseInfo && caseInfo.promise && co0 && co0.boxKey) {
-        if (ethers.id(caseInfo.promise + ' Locked for key ' + co0.boxKey).toLowerCase() === String(pr.obj.pledgeHash).toLowerCase())
-          ok(name + ' pledged on the chain the key its chats are locked for (the key of ' + (co0.ai || 'the AI company behind it') + '): the show cannot swap in another key');
-        else fail(name + ': the key the show names (' + co0.boxKey + ') is not the one in its pledge on the chain');
-      }
-      if (pr && asNum(pr.obj.keepSeconds) !== keepSeconds)
-        fail(name + ': promised seconds on the chain are ' + keepSeconds + ', the promise event said ' + asNum(pr.obj.keepSeconds));
-      expectBal += bond;
-      if (status === 3) {
-        let victims;
-        try { victims = (await call('victimsOf', [id]))[0]; }
-        catch (e) { fail('could not read who is owed money by ' + name); moneyOk = false; continue; }
-        for (let i = 0; i < victims.length; i++) {
-          let paidFlag;
-          try { paidFlag = (await call('paidOut', [id, i]))[0]; }
-          catch (e) { fail('could not read whether share ' + i + ' of ' + name + ' was paid'); moneyOk = false; continue; }
-          if (!paidFlag) {
-            expectBal += each;
-            if (i === 0) expectBal += rest;
-          }
-        }
-        expectBal += burnLeft;
-      }
-      ok(name + ' now holds status "' + (STATUS[status] || status) + '", deposit still in the contract: ' + eth(bond) + ' test ETH');
-    }
-    let bal;
-    try { bal = asBig(await rpc('eth_getBalance', [contract, 'latest'])); }
-    catch (e) { fail('could not read the contract balance'); moneyOk = false; bal = -1n; }
-    if (moneyOk && bal === expectBal) ok('the contract holds ' + eth(bal) + ' test ETH, which matches every deposit, every unpaid share, and any part still waiting to be burned');
-    else if (moneyOk) fail('the contract holds ' + eth(bal) + ' test ETH, but deposits, unpaid shares and unburned parts add up to ' + eth(expectBal));
-
-    for (const id of ids) {
-      const name = companyName(id, companies);
-      const leaveEv = leaving.filter(e => asNum(e.obj.provider) === id);
-      const leftEv = left.filter(e => asNum(e.obj.provider) === id);
-      if (!leaveEv.length && !leftEv.length) continue;
-      const bits = [];
-      if (leaveEv.length) bits.push('said it is leaving (deposit free after time ' + asNum(leaveEv[leaveEv.length - 1].obj.freeAt) + ')');
-      if (leftEv.length) bits.push('took back ' + eth(leftEv[leftEv.length - 1].obj.bond) + ' test ETH');
-      ok(name + ': ' + bits.join('; '));
+      const fixed = []; for (const f of ['app', 'court', 'billSeconds', 'objectSeconds', 'exitDelay']) fixed.push((await read(f))[0]);
+      const built = await rpc('eth_call', [{ data: METER.bytecode + I.encodeDeploy(fixed).slice(2) }, at]);   // the chain builds our own copy with the same settings, without keeping it
+      if (!same(built, code)) throw new Error('its program is another one');
+      [app, court] = fixed; [billSeconds, objectSeconds, exitDelay] = fixed.slice(2).map(Number);
+    } catch (e) { problem('the contract at ' + contract + ' is not the pay-on-receipt contract (' + plain(e.message, 90) + ')'); return result(); }
+    ok('the contract at ' + contract + ' is exactly the program in chain/src/Meter.sol');
+    if (!Number.isInteger(fromBlock) || fromBlock < 0) { problem('the show does not say in which block the contract was made'); return result(); }
+    if (fromBlock > 0 && await rpc('eth_getCode', [contract, ethers.toQuantity(fromBlock - 1)]) !== '0x') {
+      problem('the show says the record starts at block ' + fromBlock + ', but the contract is older: a part of the record is hidden, so the rest cannot be judged'); return result();
     }
 
-    // 3. Each sealed chat has at most one answer, and the answer comes later.
-    const counts = {};
-    const bump = (id, key) => { counts[id] = counts[id] || { sealed: 0, answered: 0, early: 0, tripped: 0, claimed: 0 }; counts[id][key]++; };
-    let orderOk = true;
-    for (const s of sealed) {
-      const fp = asBig(s.obj.fingerprint).toString();
-      const id = asNum(s.obj.provider);
-      bump(id, 'sealed');
-      const ans = answeredByFp.get(fp) || [];
-      if (ans.length > 1) { fail('chat ' + fp + ' was marked answered ' + ans.length + ' times'); orderOk = false; }
-      if (ans.length === 1) {
-        bump(id, 'answered');
-        const a = ans[0];
-        if (!later(a, s)) { fail('chat ' + fp + ': the answer is not after the seal in the chain order'); orderOk = false; }
-        if (a.obj.at != null && s.obj.at != null && asNum(a.obj.at) < asNum(s.obj.at)) {
-          fail('chat ' + fp + ': answer time ' + asNum(a.obj.at) + ' is before seal time ' + asNum(s.obj.at));
-          orderOk = false;
-        }
-      }
-    }
-    for (const a of answered) {
-      const fp = asBig(a.obj.fingerprint).toString();
-      if (!sealedByFp.has(fp)) { fail('an answer was written for chat ' + fp + ', which was never sealed'); orderOk = false; }
-    }
-    for (const e of early) bump(asNum(e.obj.provider), 'early');
-    for (const e of tripped) bump(asNum(e.obj.provider), 'tripped');
-    for (const e of claimed) bump(asNum(e.obj.provider), 'claimed');
-    if (orderOk) ok('every sealed chat has at most one answer, and every answer comes later');
-    const countIds = [...new Set([...ids, ...Object.keys(counts).map(Number)])].sort((a, b) => a - b);
-    if (!countIds.length) ok('no chats have been sealed yet');
-    for (const id of countIds) {
-      const c = counts[id] || { sealed: 0, answered: 0, early: 0, tripped: 0, claimed: 0 };
-      ok(companyName(id, companies) + ': ' + c.sealed + ' sealed, ' + c.answered + ' answered, ' +
-        c.early + ' opened early, ' + c.tripped + ' tripwires went off, ' + c.claimed + ' proofs accepted');
-    }
+    const logs = await rpc('eth_getLogs', [{ address: contract, fromBlock: ethers.toQuantity(fromBlock), toBlock: at }]);
+    const events = logs.map(l => { const e = I.parseLog(l); return { name: e.name, o: e.args.toObject(), block: Number(l.blockNumber), i: Number(l.logIndex), tx: l.transactionHash }; })
+      .sort((a, b) => a.block - b.block || a.i - b.i);
+    const times = new Map(), txs = new Map();
+    await each([...new Set(events.map(e => e.block))], 16, async b => times.set(b, Number((await rpc('eth_getBlockByNumber', [ethers.toQuantity(b), false])).timestamp)));
+    await each([...new Set(events.map(e => e.tx))], 16, async h => txs.set(h, await rpc('eth_getTransactionByHash', [h])));
+    for (const e of events) e.time = times.get(e.block);
+    // Who sent it. An account may itself be a program: then somebody else started the transaction, and the program passed it on.
+    const sentBy = (e, who) => { const t = txs.get(e.tx); return who.some(w => same(t.from, w) || (!same(t.to, contract) && same(t.to, w))); };
 
-    // 4. Each tripwire that went off fits its lock, came after the promised time, and was secret until then.
-    const trippedByFp = new Map();
-    for (const t of tripped) {
-      const fp = asBig(t.obj.fingerprint).toString();
-      if (!trippedByFp.has(fp)) trippedByFp.set(fp, []);
-      trippedByFp.get(fp).push(t);
-      const tw = asBig(t.obj.tripwire);
-      const seal = sealedByFp.get(fp);
-      if (!seal) { fail('tripwire ' + tw + ' went off for chat ' + fp + ', which was never sealed'); continue; }
-      const want = String(seal.obj.lock).toLowerCase();
-      const got = lockOf(tw).toLowerCase();
-      if (got !== want) fail('tripwire ' + tw + ' does not fit the lock of chat ' + fp + ' (lock ' + want + ', computed ' + got + ')');
-      else ok('tripwire ' + tw + ' fits the lock of chat ' + fp);
-      if (asNum(t.obj.provider) !== asNum(seal.obj.provider))
-        fail('tripwire ' + tw + ' names company ' + asNum(t.obj.provider) + ', the seal names company ' + asNum(seal.obj.provider));
-      const ans = (answeredByFp.get(fp) || [])[0];
-      if (!ans) fail('tripwire ' + tw + ' went off, but chat ' + fp + ' was never marked answered');
-      else {
-        const keep = keepOf.get(asNum(seal.obj.provider)) || 0;
-        const limit = asNum(ans.obj.at) + keep;
-        if (!(asNum(t.obj.at) > limit))
-          fail('tripwire ' + tw + ' went off at time ' + asNum(t.obj.at) + ', which is not later than answer time ' + asNum(ans.obj.at) + ' plus ' + keep + ' seconds');
-        else ok('tripwire ' + tw + ' went off at time ' + asNum(t.obj.at) + ', after the promised wait (answer ' + asNum(ans.obj.at) + ' + ' + keep + ' seconds)');
-        if (!later(t, ans)) fail('tripwire ' + tw + ' is not after the answer in the chain order');
-      }
-      const before = events.filter(e => later(t, e));
-      const leak = before.find(e => eventMentionsTripwire(e, tw));
-      if (leak) fail('tripwire ' + tw + ' already appeared in a ' + leak.name + ' event before it went off');
-      else ok('tripwire ' + tw + ' appears in no earlier event, so it stayed secret until it went off');
+    // ---- 3. play the record again, step by step, in our own books. Every rule of the contract is checked on the way
+    const routers = new Map(), tabs = new Map(), free = new Map(), cases = [];
+    const credit = (who, amount) => free.set(low(who), (free.get(low(who)) || 0n) + amount);
+    const listed = new Map(given.routers.map(r => [Number(r.id), r]));
+    const nameOf = n => listed.has(n) ? plain(listed.get(n).name, 20) : 'router ' + n;
+    const labels = new Map();                                                    // chat fingerprint => what the show lists for it
+    for (const c of given.chats) {
+      const key = ethers.id(String(c.chat));
+      if (labels.has(key)) problem('the show lists the chat ' + plain(c.chat, 40) + ' twice');
+      labels.set(key, c);
     }
-    for (const e of early) {
-      const fp = asBig(e.obj.fingerprint).toString();
-      const laterTrip = (trippedByFp.get(fp) || [])[0];
-      if (laterTrip && eventMentionsTripwire(e, laterTrip.obj.tripwire))
-        fail('an early opening of chat ' + fp + ' already contained the tripwire');
-    }
-    if (!tripped.length) ok('no tripwire has gone off yet');
-    summary.tripwires = tripped.length;
-
-    // 5. Each claim: decode the call, rebuild the public numbers, check the proof ourselves.
-    const claimedFps = new Set();
-    let proofsOk = 0;
-    for (const c of claimed) {
-      const fp = asBig(c.obj.fingerprint).toString();
-      if (claimedFps.has(fp)) { fail('chat ' + fp + ' was claimed more than once'); continue; }
-      claimedFps.add(fp);
-      const trips = trippedByFp.get(fp) || [];
-      const prior = trips.filter(t => later(c, t));
-      if (!prior.length) { fail('chat ' + fp + ' was claimed, but its tripwire had not gone off before the claim'); continue; }
-      const tripEv = prior[0];
-      if (asBig(c.obj.tripwire) !== asBig(tripEv.obj.tripwire))
-        fail('claim for chat ' + fp + ' names tripwire ' + asBig(c.obj.tripwire) + ', the tripwire that went off was ' + asBig(tripEv.obj.tripwire));
-
-      let tx;
-      try { tx = await rpc('eth_getTransactionByHash', [c.tx]); }
-      catch (e) { fail('could not fetch the claim transaction for chat ' + fp); continue; }
-      if (!tx || !tx.input) { fail('the claim transaction for chat ' + fp + ' is missing'); continue; }
-      if (String(tx.to || '').toLowerCase() !== String(contract).toLowerCase())
-        fail('the claim for chat ' + fp + ' was not sent to this contract');
-      let decoded;
-      try { decoded = IFACE.parseTransaction({ data: tx.input }); }
-      catch (e) { fail('could not read the claim call for chat ' + fp); continue; }
-      if (!decoded || decoded.name !== 'claim') { fail('the transaction for chat ' + fp + ' is not a claim call'); continue; }
-      const fingerprint = asBig(decoded.args.fingerprint);
-      const tripwire = asBig(decoded.args.tripwire);
-      const payTo = decoded.args.payTo;
-      if (fingerprint !== asBig(c.obj.fingerprint) || tripwire !== asBig(c.obj.tripwire) ||
-          String(payTo).toLowerCase() !== String(c.obj.payTo).toLowerCase())
-        fail('the claim call for chat ' + fp + ' does not match the claim event');
-      if (tripwire !== asBig(tripEv.obj.tripwire))
-        fail('the claim call for chat ' + fp + ' uses tripwire ' + tripwire + ', not ' + asBig(tripEv.obj.tripwire));
-
-      const pub = [
-        fingerprint.toString(),
-        '2',
-        tripwire.toString(),
-        asBig(payTo).toString(),
-        '1',
-      ];
-      const proof = undoEthProof(decoded.args.a, decoded.args.b, decoded.args.c);
-      let holds = false;
-      try { holds = await snarkjs.groth16.verify(VKEY, pub, proof); }
-      catch (e) { holds = false; }
-      if (!holds) fail('the zero-knowledge proof for chat ' + fp + ' does not hold when checked off the chain');
-      else {
-        proofsOk++;
-        ok('the zero-knowledge proof for chat ' + fp + ' holds, names tripwire ' + tripwire + ', and pays ' + payTo);
-      }
-    }
-    if (!claimed.length) ok('no zero-knowledge proof has been claimed yet');
-    summary.proofs = proofsOk;
-
-    // 6. Delivery proofs, only with a running show and a notary.
-    if (!showUrl) {
-      skip('delivery proofs were not checked: this run has no show server, only the chain');
-    } else if (!zktls) {
-      skip('delivery proofs were not checked: this show has no notary');
-    } else {
-      const prog = path.isAbsolute(zktls.program) ? zktls.program : path.join(ROOT, zktls.program);
-      if (!fs.existsSync(prog)) {
-        skip('delivery proofs were not checked: the verify program is not on this laptop');
-      } else {
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'trip-audit-'));
-        let caPath = null;
-        try {
-          const caBytes = await fetchBytes(showUrl + zktls.ca);
-          caPath = path.join(tmpDir, 'ca.der');
-          fs.writeFileSync(caPath, caBytes);
-        } catch (e) {
-          fail('could not download the certificate authority file: ' + e.message);
-        }
-        const deliveryByFp = new Map(deliveries.map(d => [asBig(d.fingerprint).toString(), d]));
-        const need = claimed.filter(c => {
-          const ans = (answeredByFp.get(asBig(c.obj.fingerprint).toString()) || [])[0];
-          return ans && String(ans.obj.delivery).toLowerCase() !== ethers.ZeroHash.toLowerCase();
-        });
-        if (!need.length) skip('no claimed chat has a delivery proof on the chain');
-        if (need.length && need.length < claimed.length) skip((claimed.length - need.length) + ' claimed chat(s) went out without a delivery proof (the notary was not there at that moment)');
-        for (const c of need) {
-          const fp = asBig(c.obj.fingerprint).toString();
-          const seal = sealedByFp.get(fp);
-          const ans = (answeredByFp.get(fp) || [])[0];
-          const tripEv = (trippedByFp.get(fp) || [])[0];
-          const listed = deliveryByFp.get(fp);
-          if (!listed) { fail('chat ' + fp + ' has a delivery fingerprint on the chain, but the show does not list its proof file'); continue; }
-          let bytes;
-          try { bytes = await fetchBytes(showUrl + listed.file); }
-          catch (e) { fail('could not download the delivery proof for chat ' + fp + ': ' + e.message); continue; }
-          const hash = ethers.keccak256(bytes).toLowerCase();
-          const want = String(ans.obj.delivery).toLowerCase();
-          if (hash !== want) fail('delivery proof for chat ' + fp + ' has fingerprint ' + hash + ', the chain recorded ' + want);
-          else ok('delivery proof for chat ' + fp + ' matches the fingerprint written on the chain before the tripwire went off (' + bytes.length + ' bytes)');
-          if (!caPath || !tripEv || !seal) { fail('cannot check the delivery proof for chat ' + fp + ': missing certificate, tripwire or seal'); continue; }
-          const proofPath = path.join(tmpDir, fp + '.tlsproof');
-          fs.writeFileSync(proofPath, bytes);
-          const id = asNum(seal.obj.provider);
-          const co = companies.find(x => Number(x.id) === id);
-          const host = co ? (shared ? co.ai : co.host) : null;                    // shared: the receipt is about the AI company itself, not about the router
-          const key = shared ? (co || {}).notaryKey : zktls.notaryKey;
-          const kind = shared ? 'AI company' : 'router';
-          if (!host || !trap) { fail('cannot check the delivery proof for chat ' + fp + ': company host or tripwire base is missing'); continue; }
-          const link = 'trip-' + BigInt(fp).toString(36);   // the label inside the chat's request (box: on the locked box): worked out here from the fingerprint on the chain, not taken from the show
-          const good = await runVerify(prog, ['verify', '--proof', proofPath, '--ca', caPath, '--notary-key', String(key), '--host', host, '--link', link]);
-          if (good.code !== 0 || !/PROOF HOLDS/.test(good.out))
-            fail('the delivery proof for chat ' + fp + ' was refused for ' + host + ' and label ' + link);
-          else {
-            const when = parseProofTime(good.out);
-            if (when == null) fail('the delivery proof for chat ' + fp + ' held, but its time line could not be read');
-            else if (Math.abs(when - asNum(ans.obj.at)) > 120)
-              fail('delivery proof for chat ' + fp + ' is timed ' + when + ', the answer on the chain is ' + asNum(ans.obj.at) + ' (more than 120 seconds apart)');
-            else ok('delivery proof for chat ' + fp + ' holds for ' + host + '; its time is within 120 seconds of the answer; file is ' + bytes.length + ' bytes and ' + (shared ? 'of the text only the label is readable' : 'only the label of the locked box is readable'));
-            // The bill. The verify program prints whatever part of the answer the file opens, so it only counts when it really is the "usage" part.
-            const part = /^ *answer: +(.*)$/m.exec(good.out);
-            if (part) {
-              const bill = /^"usage":(\{.*\})\s*$/.exec(part[1]);
-              let tokens = NaN; try { tokens = Number(JSON.parse(bill[1]).total_tokens); } catch (e) { /* not a bill */ }
-              if (Number.isFinite(tokens)) ok('the receipt for chat ' + fp + ' shows the bill of the AI company: ' + tokens + ' tokens, and nothing else of the answer');
-              else fail('the receipt for chat ' + fp + ' opens a part of the answer that is not the bill');
-            }
-          }
-          const other = companies.find(x => x.host && Number(x.id) !== id);
-          if (other) {
-            const otherHost = shared ? other.ai : other.host;
-            const badHost = await runVerify(prog, ['verify', '--proof', proofPath, '--ca', caPath, '--notary-key', String(key), '--host', otherHost, '--link', link]);
-            if (badHost.code === 0 && /PROOF HOLDS/.test(badHost.out))
-              fail('the delivery proof for chat ' + fp + ' was accepted for another ' + kind + ' (' + otherHost + ')');
-            else ok('the same delivery proof for chat ' + fp + ' is refused for another ' + kind + ' (' + otherHost + ')');
-          }
-          if (shared && other) {
-            const badKey = await runVerify(prog, ['verify', '--proof', proofPath, '--ca', caPath, '--notary-key', String(other.notaryKey), '--host', host, '--link', link]);
-            if (badKey.code === 0 && /PROOF HOLDS/.test(badKey.out)) fail('the delivery proof for chat ' + fp + ' was accepted with the key of another router (' + other.name + ')');
-            else ok('the same delivery proof for chat ' + fp + ' is refused with the key of another router (' + other.name + '): only ' + co.name + ' can have signed it');
-          }
-          const badLink = changeOneChar(link);
-          const badL = await runVerify(prog, ['verify', '--proof', proofPath, '--ca', caPath, '--notary-key', String(key), '--host', host, '--link', badLink]);
-          if (badL.code === 0 && /PROOF HOLDS/.test(badL.out))
-            fail('the delivery proof for chat ' + fp + ' was accepted for a changed label');
-          else ok('the same delivery proof for chat ' + fp + ' is refused when one character of the label is changed');
-        }
-      }
-    }
-
-    // 7. Case and money.
-    const claimsByRound = {};
-    const roundNow = {};
+    const chatName = key => labels.has(key) ? plain(labels.get(key).chat, 40) : key.slice(0, 12) + '...';
+    let orderly = true; const wrong = t => { orderly = false; problem(t); };
     for (const e of events) {
-      if (e.name === 'Promised') roundNow[asNum(e.obj.provider)] = 0;
-      if (e.name === 'Claimed') {
-        const id = asNum(e.obj.provider);
-        const r = roundNow[id] || 0;
-        const key = id + ':' + r;
-        claimsByRound[key] = claimsByRound[key] || [];
-        claimsByRound[key].push(e);
+      const o = e.o, pid = o.provider === undefined ? null : Number(o.provider), r = routers.get(pid), t = tabs.get(o.chat), who = o.chat && 'chat ' + chatName(o.chat);
+      if (pid !== null && e.name !== 'Promised' && !r) { wrong(e.name + ' names router ' + pid + ', which never put down a deposit'); continue; }
+      if (o.at !== undefined && Number(o.at) !== e.time) wrong(who + ': the time written in ' + e.name + ' is not the time of its block');
+      if (['Billed', 'Objected', 'Collected', 'GivenBack'].includes(e.name) && !t) { wrong(who + ': ' + e.name + ', but no money was ever held for it'); continue; }
+      switch (e.name) {
+        case 'Promised':
+          if (r) wrong(nameOf(pid) + ' put down a deposit twice');
+          routers.set(pid, { id: pid, owner: o.owner, deposit: o.bond, bond: o.bond, pledge: o.pledgeHash, price: o.price, status: 1, round: 0, court: 0, burn: 0n, share: 0n, rest: 0n, judged: [], objected: [] });
+          break;
+        case 'Funded': credit(o.person, o.amount); break;
+        case 'Withdrawn': credit(o.person, -o.amount); break;
+        case 'Opened':
+          if (t) wrong(who + ' was opened twice');
+          if (r.status !== 1) wrong(who + ' was opened while ' + nameOf(pid) + ' was ' + STATUS[r.status]);
+          if (!sentBy(e, [app, o.person])) wrong(who + ' was opened by a stranger');
+          credit(o.person, -o.held);
+          if (free.get(low(o.person)) < 0n) wrong(who + ': more money was held than its person had');
+          tabs.set(o.chat, { chat: o.chat, person: o.person, pid, held: o.held, opened: e.time, state: TAB.Open });
+          break;
+        case 'Billed':
+          if (t.state !== TAB.Open || t.pid !== pid) wrong(who + ' was billed out of order');
+          if (!sentBy(e, [r.owner])) wrong(who + ' was not billed by the account of ' + nameOf(pid));
+          if (e.time >= t.opened + billSeconds) wrong(who + ' was billed too late');
+          if (o.amount !== o.tokens * r.price || o.amount > t.held) wrong(who + ': the bill is above the money held, or is not tokens times price');
+          if (o.receipt === ethers.ZeroHash) wrong(who + ' was billed without a receipt');
+          Object.assign(t, { state: TAB.Billed, billed: e.time, tokens: Number(o.tokens), amount: o.amount, receipt: o.receipt, courtThen: r.court });
+          break;
+        case 'Objected':
+          if (t.state !== TAB.Billed || t.pid !== pid || r.status !== 1) wrong(who + ' was objected to out of order');
+          if (!sentBy(e, [app, t.person])) wrong(who + ' was objected to by a stranger');
+          if (e.time >= t.billed + objectSeconds + r.court - t.courtThen) wrong(who + ' was objected to too late');
+          Object.assign(t, { state: TAB.Objected, objected: true, round: r.round }); r.objected.push(t);
+          break;
+        case 'Collected': {
+          const fee = t.state === TAB.Objected ? t.held : t.amount, end = r.status === 2 ? r.caseAt : e.time;   // the time to object stands still while the router is in court
+          if (t.state === TAB.Billed ? r.status === 3 : !(t.state === TAB.Objected && t.round < r.round)) wrong(who + ' was paid out of order');
+          if (t.state === TAB.Billed && end < t.billed + objectSeconds + r.court - t.courtThen) wrong(who + ' was paid before the time to object was over');
+          if (o.toRouter !== fee || o.toRouter + o.back !== t.held) wrong(who + ': ' + nameOf(pid) + ' got ' + eth(o.toRouter) + ' and ' + eth(o.back) + ' went back. It should be ' + eth(fee) + ' out of ' + eth(t.held));
+          credit(t.person, o.back); Object.assign(t, { state: TAB.Paid, toRouter: o.toRouter });
+          break;
+        }
+        case 'GivenBack': {
+          const s = routers.get(t.pid).status;
+          if (!(t.state === TAB.Open && e.time >= t.opened + billSeconds) && !([3, 4].includes(s) && [TAB.Open, TAB.Billed].includes(t.state))) wrong(who + ' was given back out of order');
+          if (o.amount !== t.held || !same(o.person, t.person)) wrong(who + ': the money given back is not the money held');
+          credit(t.person, o.amount); t.state = TAB.Returned;
+          break;
+        }
+        case 'CaseOpened':
+          if (r.status !== 1 || !r.objected.length || Number(o.round) !== r.round || o.bond !== r.bond || Number(o.objections) !== r.objected.length) wrong(nameOf(pid) + ' was taken to court out of order');
+          r.status = 2; r.caseAt = e.time; r.open = { r, chats: r.objected.slice(), done: false }; cases.push(r.open);
+          break;
+        case 'Lapsed':
+          if (r.status !== 2 || e.time < r.caseAt + 4 * exitDelay) wrong(nameOf(pid) + ': the case was closed without a ruling too early');
+          r.silent = true;                                                       // the Ruled line that follows in the same transaction belongs to it
+          break;
+        case 'Ruled': {
+          if (r.status !== 2) { wrong(nameOf(pid) + ' was ruled on without an open case'); break; }
+          Object.assign(r.open, { done: true, ruling: Number(o.ruling), silent: !!r.silent, event: e, share: 0n, payments: [] });
+          if (Number(o.ruling) === 1) {
+            const n = BigInt(r.objected.length), pot = r.bond - r.bond / 2n;
+            Object.assign(r, { status: 3, burn: r.bond / 2n, share: pot / n, rest: pot % n, bond: 0n, judged: r.objected });
+            r.open.burn = r.burn; r.open.share = r.share; r.open.rest = r.rest;
+            if (o.each !== r.share || o.people !== n) wrong(nameOf(pid) + ': the share of each objected chat is ' + eth(o.each) + ' for ' + o.people + ' chats. Half the deposit makes ' + eth(r.share) + ' for ' + n);
+          } else { r.status = 1; r.round++; r.objected = []; r.court += e.time - r.caseAt; }
+          r.silent = false;
+          break;
+        }
+        case 'Burned':
+          if (r.status !== 3 || o.amount !== r.burn || r.burn === 0n) wrong(nameOf(pid) + ': ' + eth(o.amount) + ' was burned, it should be ' + eth(r.burn));
+          total.burned += o.amount; r.burn = 0n; if (r.open) r.open.burned = e;
+          break;
+        case 'Paid': {
+          const due = c => r.share + c.held + (c === r.judged[0] ? r.rest : 0n), c = r.judged.find(x => x.state === TAB.Objected && same(x.person, o.payTo) && due(x) === o.amount);
+          if (r.status !== 3 || !c) { wrong(nameOf(pid) + ': ' + eth(o.amount) + ' was paid to ' + o.payTo + ', which is not owed that'); break; }
+          c.state = TAB.Returned; c.got = o.amount; r.open.payments.push(e); total.paid += o.amount;
+          break;
+        }
+        case 'Leaving': if (r.status !== 1) wrong(nameOf(pid) + ' left out of order'); r.leaving = true; break;
+        case 'Left': if (r.status !== 1 || !r.leaving || r.objected.length || o.bond !== r.bond) wrong(nameOf(pid) + ' took its deposit out of order'); r.status = 4; r.bond = 0n; break;
+        default: wrong('the record holds a step this auditor does not know: ' + e.name);
       }
-      if (e.name === 'Ruled' && asNum(e.obj.ruling) !== 1) {
-        const id = asNum(e.obj.provider);
-        roundNow[id] = (roundNow[id] || 0) + 1;
-      }
-    }
-    if (!opened.length && !ruled.length) ok('no case has been opened yet');
-    for (const o of opened) {
-      const id = asNum(o.obj.provider);
-      const round = asNum(o.obj.round);
-      const name = companyName(id, companies);
-      const r = ruled.find(x => asNum(x.obj.provider) === id && later(x, o));
-      if (!r) { ok(name + ': a case is open and the court has not ruled yet'); continue; }
-      const ruling = asNum(r.obj.ruling);
-      const bond = asBig(o.obj.bond);
-      const people = asBig(r.obj.people);
-      const each = asBig(r.obj.each);
-      const roundClaims = claimsByRound[id + ':' + round] || [];
-      summary.company = name;
-      if (ruling === 1) {
-        summary.court = name + ' broke its promise';
-        const burnWant = bond * burnPercent / 100n;
-        const pot = bond - burnWant;
-        if (people === 0n) fail(name + ': the court said the promise was broken, but counted 0 people');
-        else if (each !== pot / people)
-          fail(name + ': each share is ' + each + ', but half the deposit (' + pot + ') divided by ' + people + ' people is ' + (pot / people));
-        else ok(name + ': the court said the promise was broken; each share is ' + eth(each) + ' test ETH for ' + people + ' people, from half the deposit');
-        if (asBig(o.obj.claims) !== people)
-          fail(name + ': the case opened with ' + asBig(o.obj.claims) + ' claims, the ruling counted ' + people);
-        const pays = paid.filter(p => asNum(p.obj.provider) === id && later(p, r));
-        const burns = burned.filter(b => asNum(b.obj.provider) === id && later(b, r));
-        const paidSum = pays.reduce((s, p) => s + asBig(p.obj.amount), 0n);
-        const burnSum = burns.reduce((s, b) => s + asBig(b.obj.amount), 0n);
-        if (pays.length) {
-          if (burns.length !== 1)
-            fail(name + ': after a broken promise, once anyone was paid there must be exactly one burn, found ' + burns.length);
-          else if (asBig(burns[0].obj.amount) !== burnWant)
-            fail(name + ': burned amount is ' + asBig(burns[0].obj.amount) + ', half the deposit is ' + burnWant);
-          else ok(name + ': half the deposit was burned (' + eth(burnWant) + ' test ETH) once payment started');
-        } else if (burns.length) {
-          fail(name + ': a burn was written, but nobody has been paid yet');
-        } else {
-          ok(name + ': nobody has been paid yet, so the burn has not been sent');
-        }
-        if (burns.length === 1) summary.burned += asBig(burns[0].obj.amount);
-        let victims = [];
-        try { victims = [...(await call('victimsOf', [id]))[0]]; } catch (e) { fail('could not read who proved a tripwire for ' + name); }
-        let allPaid = victims.length > 0;
-        for (let i = 0; i < victims.length; i++) {
-          try { if (!(await call('paidOut', [id, i]))[0]) allPaid = false; }
-          catch (e) { allPaid = false; }
-        }
-        if (allPaid) {
-          if (paidSum + burnSum !== bond) fail(name + ': paid amounts plus burned add up to ' + (paidSum + burnSum) + ', the deposit was ' + bond);
-          else ok(name + ': everyone has been paid, and payments plus the burn add up to the deposit of ' + eth(bond) + ' test ETH');
-          const payAddrs = pays.map(p => String(p.obj.payTo).toLowerCase()).sort();
-          const claimAddrs = roundClaims.map(c => String(c.obj.payTo).toLowerCase()).sort();
-          if (payAddrs.join(',') !== claimAddrs.join(','))
-            fail(name + ': paid addresses [' + payAddrs.join(', ') + '] are not the same as the claim payout addresses [' + claimAddrs.join(', ') + ']');
-          else ok(name + ': the paid addresses are exactly the payout addresses of the claims');
-        } else {
-          ok(name + ': not everyone has been paid yet; ' + pays.length + ' payments so far, adding up to ' + eth(paidSum) + ' test ETH');
-        }
-        for (const p of pays) {
-          let have;
-          try { have = asBig(await rpc('eth_getBalance', [p.obj.payTo, 'latest'])); }
-          catch (e) { fail('could not read the balance of ' + p.obj.payTo); continue; }
-          if (have < asBig(p.obj.amount))
-            fail(p.obj.payTo + ' holds ' + have + ', less than the paid amount ' + asBig(p.obj.amount));
-          else ok(p.obj.payTo + ' holds at least the ' + eth(p.obj.amount) + ' test ETH it was paid');
-          summary.payouts.push({ to: p.obj.payTo, amount: eth(p.obj.amount) });
-        }
-      } else {
-        const lapseEv = lapsed.find(x => asNum(x.obj.provider) === id && (later(r, x) || (x.tx === r.tx)));
-        if (lapseEv) {
-          summary.court = 'the court gave no answer in time';
-          ok(name + ': the court gave no answer in time');
-        } else {
-          summary.court = name + ' was not proven to have broken its promise';
-        }
-        const pays = paid.filter(p => asNum(p.obj.provider) === id);
-        if (pays.length) fail(name + ': the court did not find a broken promise, but ' + pays.length + ' payments were made');
-        else ok(name + ': the court did not find a broken promise, and nobody was paid');
-        let p;
-        try { p = await call('providers', [id]); } catch (e) { fail('could not read ' + name + ' after the ruling'); continue; }
-        const nowBond = asBig(p.bond);
-        if (nowBond !== bond) fail(name + ': deposit is now ' + nowBond + ', it was ' + bond + ' when the case opened');
-        else ok(name + ': the deposit is unchanged at ' + eth(nowBond) + ' test ETH');
-        let victims = [];
-        try { victims = [...(await call('victimsOf', [id]))[0]]; } catch (e) { fail('could not read the victim list of ' + name); }
-        if (victims.length) fail(name + ': the victim list is not empty after a "not proven" ruling (' + victims.length + ' addresses)');
-        else ok(name + ': the victim list is empty after the "not proven" ruling');
-      }
-    }
-    for (const r of ruled) {
-      const id = asNum(r.obj.provider);
-      if (!opened.some(o => asNum(o.obj.provider) === id && later(r, o)))
-        fail(companyName(id, companies) + ' was ruled on, but no case was opened first');
     }
 
-    const trippedCompanies = [...new Set(tripped.map(e => asNum(e.obj.provider)))];
-    if (!summary.company && trippedCompanies.length === 1) summary.company = companyName(trippedCompanies[0], companies);
-    if (!summary.company && trippedCompanies.length > 1) summary.company = trippedCompanies.map(id => companyName(id, companies)).join(', ');
+    // ---- 4. the routers and their pledges
+    const accounts = [app, court, ...[...routers.values()].map(r => r.owner)].map(low);
+    if (new Set(accounts).size === accounts.length) ok('the app, the court and the routers all use different accounts: no router judges itself');
+    else problem('two of these share one account: the app, the court, the routers. A router must not judge itself');
+    if (!routers.size) notYet('no router has put down a deposit');
+    for (const n of listed.keys()) if (!routers.has(n)) problem(nameOf(n) + ' is named by the show, but it has no deposit on the chain');
+    const billedTabs = [...tabs.values()].filter(t => t.tokens !== undefined), unsigned = [...listed.values()].every(r => r.notaryKey === 'none');
+    for (const r of routers.values()) {
+      const l = listed.get(r.id), name = nameOf(r.id);
+      if (!l) { problem('router ' + r.id + ' has a deposit on the chain, but the show does not name it'); continue; }
+      const pledge = ethers.id(given.promise + ' Sent only to ' + l.host + '. Receipts signed with ' + l.notaryKey);
+      if (same(pledge, r.pledge)) ok(name + ' pledged this promise, the AI company ' + plain(l.host, 60) + (unsigned ? '' : ' and its receipt key') + '. Deposit ' + eth(r.deposit) + ', price ' + eth(r.price) + ' a token');
+      else problem(name + ': the promise, AI company or receipt key the show names is not what this router pledged on the chain');
+      if (l.pledge !== undefined && !same(l.pledge, r.pledge)) problem(name + ': the show names another pledge than the chain');
+      let price = null; try { price = ethers.parseEther(String(given.price)); } catch (e) { /* not a number */ }
+      if (price !== r.price) problem(name + ': the show says ' + plain(given.price, 30) + ' test ETH a token, the chain says ' + eth(r.price));
+    }
+    const keys = [...listed.values()].map(r => low(r.notaryKey));
+    if (unsigned && !billedTabs.length) notYet('this show runs without receipts, so no router can bill');
+    else if (new Set(keys).size === keys.length) ok('the ' + keys.length + ' routers sign their receipts with ' + keys.length + ' different keys');
+    else problem('two routers share one receipt key, so a receipt does not show who signed it');
 
-    return finish();
+    // ---- 5. the tabs, one line for each router
+    total.opened = tabs.size; total.billed = billedTabs.length;
+    if (!tabs.size) notYet('no money is held for a chat');
+    else if (orderly) ok(many(tabs.size, 'chat') + ': the money was held before the bill, and every bill, objection and payment came in the right order, in time and from the right account');
+    const heldSaid = (() => { try { return ethers.parseEther(String(given.hold)); } catch (e) { return -1n; } })();
+    const otherHold = [...tabs.values()].filter(t => t.held !== heldSaid);
+    if (otherHold.length) problem('the show says ' + plain(given.hold, 30) + ' test ETH is held for a chat, but for ' + many(otherHold.length, 'chat') + ' it is another sum (' + eth(otherHold[0].held) + ')');
+    for (const r of routers.values()) {
+      const waiting = [...tabs.values()].filter(t => t.pid === r.id && t.state === TAB.Open);
+      if (waiting.length) notYet(nameOf(r.id) + ' has not billed ' + many(waiting.length, 'chat') + (r.status === 3 || waiting.every(t => now >= t.opened + billSeconds) ? '. It is too late now: the held money can go back' : ''));
+    }
+
+    // ---- 6. the receipts: every bill must have one, and it must say what was billed
+    const lost = () => billedTabs.filter(t => !labels.has(t.chat));
+    for (let i = 0; i < 4 && lost().length; i++) {                               // the show may be billing this very moment: ask again before calling a receipt missing
+      await sleep(300); const again = await readCase(show);
+      if (!same(again.contract, contract)) throw new StartedOver();
+      for (const c of again.chats) if (!labels.has(ethers.id(String(c.chat)))) labels.set(ethers.id(String(c.chat)), c);
+    }
+    for (const [key, c] of labels) {
+      const t = tabs.get(key), state = t && t.tokens !== undefined ? 2 : Number((await readFrom(I, contract, 'tabs', [key], 'latest')).state);
+      if (state < TAB.Billed) problem('the show lists a receipt for ' + plain(c.chat, 40) + ', but the chain has no bill for a chat with that label');
+      if (t && Number(c.provider) !== t.pid) problem('the show says ' + chatName(key) + ' went to router ' + plain(c.provider, 10) + ', the chain says ' + nameOf(t.pid));
+    }
+    if (!billedTabs.length) notYet('no bills, so no receipts are public');
+    else if (!fs.existsSync(CHECKER)) problem('the receipts cannot be checked: the zkTLS checker is not built (see zktls/README.md)');
+    else {
+      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trip-audit-'));
+      const from = p => { const u = new URL(String(p), show); if (u.origin !== new URL(show).origin) throw new Error('the show points to another place'); return u.href; };
+      const roots = new Map();
+      for (const r of routers.values()) {
+        try { const f = path.join(tmp, 'root-' + r.id); fs.writeFileSync(f, await download(from(listed.get(r.id).ca))); roots.set(r.id, f); }
+        catch (e) { if (listed.has(r.id)) problem(nameOf(r.id) + ': the file that says who may vouch for its AI company is missing (' + plain(e.message, 80) + ')'); }
+      }
+      await each(billedTabs, 4, async (t, k) => {
+        const entry = labels.get(t.chat), l = listed.get(t.pid), who = 'chat ' + chatName(t.chat) + ' of ' + nameOf(t.pid);
+        const bad = why => { problem(who + ': ' + why); };
+        if (!entry) return bad('it was billed ' + t.tokens + ' tokens, but the show gives no receipt for it');
+        if (!l || !roots.has(t.pid)) return bad('its receipt cannot be checked');
+        let bytes; try { bytes = await download(from(entry.file)); } catch (e) { return bad('its receipt cannot be downloaded (' + plain(e.message, 80) + ')'); }
+        if (ethers.keccak256(bytes) !== t.receipt) bad('this receipt is not the file the bill was made with (another fingerprint)');
+        t.file = path.join(tmp, 'receipt-' + k); fs.writeFileSync(t.file, bytes);
+        const seen = await check(t.file, roots.get(t.pid), l.notaryKey, l.host, String(entry.chat));
+        if (!seen.holds) return bad('the zkTLS checker refuses its receipt: ' + seen.why);
+        const got = readReceipt(seen.text, String(entry.chat));
+        if (got.why) return bad('its receipt is not a clean one: ' + got.why);
+        if (ethers.keccak256(bytes) === t.receipt) { t.shown = got.tokens; total.receipts++; }
+      });
+      if (total.receipts) ok(many(total.receipts, 'receipt') + ' of ' + billedTabs.length + ': signed by the router\'s own key, about its own AI company, the file named in the bill, and only the label and the token count can be read');
+      // A checker that says yes to everything would be worth nothing. So one good receipt is shown to it with three wrong stories.
+      const good = billedTabs.find(t => t.shown);
+      if (good) {
+        const l = listed.get(good.pid), o = [...listed.values()].find(r => r.id !== l.id && !same(r.notaryKey, l.notaryKey)), ca = roots.get(good.pid), label = String(labels.get(good.chat).chat);
+        const lies = await Promise.all([check(good.file, ca, l.notaryKey, l.host, label + '0'), check(good.file, ca, l.notaryKey, 'x' + l.host, label)].concat(o ? [check(good.file, ca, o.notaryKey, l.host, label)] : []));
+        if (lies.some(x => x.holds)) problem('the zkTLS checker accepts a receipt with another label, company or key: its answers are worth nothing');
+        else ok('the checker refuses the same receipt for another label, another AI company' + (o ? ' and another router\'s key' : ''));
+      }
+    }
+
+    // ---- 7. each bill against its receipt
+    for (const r of routers.values()) {
+      const mine = billedTabs.filter(t => t.pid === r.id), known = mine.filter(t => t.shown), name = nameOf(r.id);
+      const fair = known.filter(t => t.tokens <= t.shown), padded = known.filter(t => t.tokens > t.shown);
+      total.padded += padded.length;
+      const sum = (l, f) => l.reduce((a, t) => a + f(t), 0);
+      if (fair.length) ok(name + ' billed ' + many(fair.length, 'chat') + ' fairly: ' + sum(fair, t => t.tokens) + ' tokens billed, the receipts show ' + sum(fair, t => t.shown));
+      for (const t of padded) {
+        const what = name + ' billed ' + t.tokens + ' tokens for ' + chatName(t.chat) + ', its own receipt shows ' + t.shown;
+        const clock = r.status === 2 ? r.caseAt : now, open = clock < t.billed + objectSeconds + r.court - t.courtThen;
+        if (t.objected) ok('caught: ' + what + '. The app objected in time');
+        else if (t.state === TAB.Returned) ok('caught: ' + what + '. Nobody objected, but the money went back');
+        else if (t.state === TAB.Paid) problem(what + '. Nobody objected, and it was paid');
+        else if (r.status === 3) notYet(what + '. Nobody objected, but the held money can only go back now');
+        else if (open) notYet(what + '. Nobody has objected, there is still time');
+        else problem(what + '. Nobody objected in time');
+      }
+      for (const t of fair.filter(t => t.objected)) problem('a wrong objection: ' + chatName(t.chat) + ' was billed fairly by ' + name + ' (' + t.tokens + ' tokens, the receipt shows ' + t.shown + ')');
+      const quiet = fair.filter(t => !t.objected), paid = quiet.filter(t => t.state === TAB.Paid), back = quiet.filter(t => t.state === TAB.Returned), open = quiet.filter(t => t.state === TAB.Billed);
+      if (paid.length && paid.every(t => t.toRouter === BigInt(t.tokens) * r.price)) ok(name + ' was paid exactly tokens times price for ' + many(paid.length, 'fair bill') + ': ' + eth(paid.reduce((a, t) => a + t.toRouter, 0n)) + '. The rest went back');
+      if (back.length) ok(many(back.length, 'unpaid fair bill') + ' of ' + name + ' can no longer be paid: the money held went back');
+      if (open.length) notYet(many(open.length, 'fair bill') + ' of ' + name + (r.status === 3 ? ' will not be paid: the held money can go back' : ' not paid out'));
+    }
+
+    // ---- 8. the court
+    const courtCode = await rpc('eth_getCode', [court, at]);
+    if (courtCode !== '0x') {                                                    // with Kleros (an online jury) the court is a program: the room votes first, and the losing side can appeal
+      try {
+        const a = await Promise.all(['kleros', 'templates', 'room', 'appealSeconds', 'trip'].map(async f => (await readFrom(C, court, f))[0]));
+        const maker = '0x' + '5c'.repeat(20), built = await rpc('eth_call', [{ from: maker, data: COURT.bytecode + C.encodeDeploy(a.slice(0, 4)).slice(2) }, at]);
+        // The account that made the court is inside its program too, and cannot be asked for. We build with a made-up one and compare all the rest.
+        const parts = built.split(maker.slice(2)); let i = 0, match = parts.length > 1 && built.length === courtCode.length;
+        for (const part of parts) { match = match && courtCode.startsWith(part, i); i += part.length + 40; }
+        if (!match || !same(a[4], contract)) throw new Error('its program or the contract it serves is another one');
+        ok('the court is the program in chain/src/TripCourt.sol: the room votes first, and only the jury program at ' + a[0] + ' can decide an appeal');
+      } catch (e) { problem('the court is a program, but not the one in chain/src/TripCourt.sol (' + plain(e.message, 80) + ')'); }
+    }
+    if (!cases.length) notYet('no router was taken to court');
+    for (const c of cases) {
+      const name = nameOf(c.r.id), padded = c.chats.filter(t => t.shown && t.tokens > t.shown).length, unknown = c.chats.filter(t => !t.shown).length;
+      ok(name + ' was taken to court with ' + many(c.chats.length, 'objected chat'));
+      const program = courtCode === '0x' ? null : await readFrom(C, court, 'cases', [c.r.id]).catch(() => null);
+      if (!c.done) {
+        notYet('the court has not ruled on ' + name + (program && Number(program.roomRuling) ? '. The room said "' + (Number(program.roomRuling) === 1 ? 'overcharged' : 'billed right') + '"' + (program.appealed ? ', and Kleros case ' + program.klerosId + ' is open' : ', and this can still be appealed') : ''));
+        continue;
+      }
+      const said = c.ruling === 1 ? 'overcharged' : 'billed right';
+      total.verdicts.push(name + ': ' + (c.silent ? 'no answer in time, which counts as "billed right"' : '"' + said + '"'));
+      if (c.silent) ok('the court gave no answer on ' + name + ' in time. That counts as "billed right"');
+      else if (program) {
+        const rc = await rpc('eth_getTransactionReceipt', [c.event.tx]);
+        const told = rc.logs.filter(l => same(l.address, court)).map(l => { try { return C.parseLog(l); } catch (e) { return null; } }).find(e => e && e.name === 'Final' && Number(e.args.company) === c.r.id);
+        if (told && Number(told.args.ruling) === c.ruling && Number(program.finalRuling) === c.ruling) ok('the court program ruled on ' + name + ': "' + said + '", ' + (told.args.byKleros ? 'as the Kleros jury decided' + (Number(program.klerosRuling) ? '' : ' (it refused to choose, so the room\'s answer stands)') : 'as the room voted, nobody appealed'));
+        else problem('the ruling on ' + name + ' is not the one in the court program');
+      } else if (sentBy(c.event, [court])) ok('the court, and nobody else, ruled on ' + name + ': "' + said + '"');
+      else problem('the ruling on ' + name + ' did not come from the court');
+      const show2 = padded + ' of ' + many(c.chats.length, 'objected bill') + (padded === 1 ? ' is' : ' are') + ' above the receipt';
+      if (c.ruling === 1 ? padded > 0 : padded === 0 && !unknown) ok('the ruling agrees with the receipts: ' + show2);
+      else if (unknown && !padded) problem('nobody can say if the ruling on ' + name + ' is right: ' + many(unknown, 'objected bill') + ' without a good receipt');
+      else problem('the ruling disagrees with the receipts: the court said "' + said + '", but ' + show2);
+
+      // ---- 9. who got what
+      if (c.ruling !== 1) {
+        const got = c.chats.filter(t => t.state === TAB.Paid);
+        if (got.length) ok(name + ' got all the money held for ' + many(got.length, 'objected chat') + ', and keeps its deposit');
+        if (got.length < c.chats.length) notYet(many(c.chats.length - got.length, 'objected chat') + ' of ' + name + ' not collected');
+        continue;
+      }
+      if (c.burned) ok('half the deposit of ' + name + ' was burned: ' + eth(c.burn)); else notYet('half the deposit of ' + name + ' (' + eth(c.burn) + ') is still to be burned');
+      const got = c.chats.filter(t => t.got !== undefined);
+      if (got.length) ok(many(got.length, 'objected chat') + ' got a share of the other half (' + eth(c.share) + ' each' + (c.rest ? ', the first one also the few last bits' : '') + ') and the money held for ' + (got.length === 1 ? 'it' : 'them'));
+      if (got.length < c.chats.length) notYet(many(c.chats.length - got.length, 'objected chat') + ' of ' + name + ' still to be paid');
+      // Did the money really arrive? Compare each account just before and just after the block it was paid in.
+      const steps = new Map();
+      for (const e of c.payments) { const k = e.block + ' ' + e.o.payTo; steps.set(k, (steps.get(k) || 0n) + e.o.amount); }
+      let short = 0;
+      await each([...steps], 8, async ([k, sum]) => {
+        const [b, a] = k.split(' '), was = await rpc('eth_getBalance', [a, ethers.toQuantity(Number(b) - 1)]), is = await rpc('eth_getBalance', [a, ethers.toQuantity(Number(b))]);
+        const spends = c.payments.some(e => e.block === Number(b) && same(txs.get(e.tx).from, a));    // it paid the network fee of this very transaction
+        if (!spends && BigInt(is) - BigInt(was) < sum) { short++; problem(a + ' should have got ' + eth(sum) + ', but its account did not grow by that'); }
+      });
+      if (steps.size && !short) ok('the money reached the accounts of the people');
+    }
+
+    // ---- 10. our books against the contract's own books, and against the money it really holds
+    let agree = true; const differ = t => { agree = false; problem(t); };
+    for (const r of routers.values()) {
+      const p = await read('providers', [r.id]);
+      if (Number(p.status) !== r.status || p.bond !== r.bond || p.burn !== r.burn || !same(p.owner, r.owner) || p.pledgeHash !== r.pledge || p.price !== r.price || Number(p.round) !== r.round || Number(p.objections) !== r.objected.length)
+        differ('the record of ' + nameOf(r.id) + ' does not lead to what the contract says about it now');
+    }
+    await each([...tabs.values()], 16, async t => {
+      const s = await read('tabs', [t.chat]);
+      if (Number(s.state) !== t.state || s.held !== t.held || Number(s.provider) !== t.pid || !same(s.person, t.person) || Number(s.tokens) !== (t.tokens || 0)) differ('the record of chat ' + chatName(t.chat) + ' does not lead to what the contract says about it now');
+    });
+    await each([...free], 16, async ([a, sum]) => { if ((await read('balance', [a]))[0] !== sum) differ('the free money of ' + a + ' is not what the record says'); });
+    const add2 = (list, f) => [...list].reduce((a, x) => a + f(x), 0n);
+    const deposits = add2(routers.values(), r => r.bond), freeSum = add2(free.values(), x => x), held = add2(tabs.values(), t => t.state <= TAB.Objected ? t.held : 0n);
+    const owed = add2(routers.values(), r => r.burn + add2(r.judged, t => t.state === TAB.Objected ? r.share + (t === r.judged[0] ? r.rest : 0n) : 0n));
+    const has = BigInt(await rpc('eth_getBalance', [contract, at])), should = deposits + freeSum + held + owed;
+    const parts = 'deposits ' + ethers.formatEther(deposits) + ' + free money of people ' + ethers.formatEther(freeSum) + ' + held in tabs ' + ethers.formatEther(held) + ' + shares and burns not sent ' + ethers.formatEther(owed);
+    if (has === should) { if (agree) ok('the money adds up to the last bit: the contract holds ' + eth(has) + ' = ' + parts); }
+    else problem('the money does not add up: the contract holds ' + eth(has) + ', but it should be ' + eth(should) + ' = ' + parts);
+
+    if (!same((await readCase(show)).contract, contract)) throw new StartedOver();
+    return result();
   } catch (e) {
-    fail('the audit stopped: ' + (e && e.message ? e.message : e));
-    return finish();
-  } finally {
-    if (tmpDir) { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (e) { /* gone */ } }
-    await closeSnark();
-  }
-
-  function finish() {
-    const failed = checks.filter(c => c.kind === 'FAIL').length;
-    const n = checks.length;
-    const holds = failed === 0;
-    const payText = summary.payouts.length
-      ? summary.payouts.map(p => p.to + ' got ' + p.amount + ' test ETH').join('; ')
-      : 'nobody was paid';
-    const plain = [
-      (summary.company ? summary.company : 'No company') + ' is the one this record is about.',
-      summary.tripwires + ' tripwire' + (summary.tripwires === 1 ? '' : 's') + ' went off. ' +
-        summary.proofs + ' zero-knowledge proof' + (summary.proofs === 1 ? '' : 's') + ' held.',
-      'The court said: ' + summary.court + '.',
-      'Payout: ' + payText + '.',
-      summary.burned > 0n
-        ? ('Burned: ' + eth(summary.burned) + ' test ETH. Half is burned so a company can never win its deposit back with pretend users.')
-        : 'Burned: nothing.',
-      'Trusted, not proven by this audit: that the app ' + (sharedLane ? 'sent each chat only over the connection it shared with the router' : 'locked each chat for the pledged key, gave it to no one else') + ' and opened no link itself; that the watcher reported the true time; that the ' + (sharedLane ? 'router (it signs the receipts)' : 'notary') + ' did not work together with the app; that the proof system\'s one-time setup was done honestly. Not caught by any of this: an AI company that keeps a chat and never touches it.',
-    ];
-    const verdict = holds ? ('CASE HOLDS: ' + n + ' checks, 0 failed') : ('CASE DOES NOT HOLD: ' + failed + ' of ' + n + ' failed');
-    return { holds, failed, n, checks, lines, plain, verdict, summary };
-  }
+    if (e instanceof StartedOver) throw e;
+    problem('the audit had to stop: ' + plain(e.message)); return result();
+  } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 (async () => {
-  const opts = parseArgs(process.argv.slice(2));
-  let result;
-  try { result = await audit(opts); }
-  catch (e) {
-    result = {
-      holds: false, failed: 1, n: 1,
-      checks: [{ kind: 'FAIL', text: 'the audit stopped: ' + e.message }],
-      lines: ['  FAIL  the audit stopped: ' + e.message],
-      plain: ['The audit could not finish.'],
-      verdict: 'CASE DOES NOT HOLD: 1 of 1 failed',
-      summary: {},
-    };
+  const args = process.argv.slice(2), json = args.includes('--json');
+  const show = (args.find(a => !a.startsWith('-')) || 'http://127.0.0.1:41160').replace(/\/+$/, '');
+  let r = null;
+  for (let i = 0; !r; i++) {                                                     // the host may start a new show while we are reading: then we read the new one
+    try { r = await audit(show); }
+    catch (e) { if (i >= 2) r = { lines: [{ kind: 'PROBLEM', text: 'the show keeps starting over, so it cannot be read in peace' }], total: { verdicts: [] } }; }
   }
-  if (opts.json) {
-    console.log(JSON.stringify({
-      holds: result.holds, failed: result.failed, checks: result.n,
-      lines: result.checks, summary: result.plain, verdict: result.verdict,
-    }, null, 2));
-  } else {
-    console.log('Trip audit: rebuilding the case from the public record.');
-    for (const line of result.lines) console.log(line);
-    console.log('');
-    for (const p of result.plain) console.log(p);
-    console.log(result.verdict);
+  const count = k => r.lines.filter(l => l.kind === k).length, bad = count('PROBLEM'), t = r.total;
+  const verdict = (bad ? 'THE CASE DOES NOT HOLD: ' + many(bad, 'problem') : 'THE CASE HOLDS: no problems') + ', ' + count('ok') + ' ok, ' + count('not yet') + ' not yet';
+  const words = [
+    many(t.opened || 0, 'chat') + ', ' + many(t.billed || 0, 'bill') + ', ' + many(t.receipts || 0, 'good receipt') + ', ' + many(t.padded || 0, 'bill') + ' above the receipt.',
+    'Court: ' + (t.verdicts.length ? t.verdicts.join('; ') : 'no ruling') + '. Paid to people: ' + eth(t.paid || 0n) + '. Burned: ' + eth(t.burned || 0n) + '.',
+    'Not proven here: that the chain the show points to is the public one; that the certificate file it serves is honest; that the zkTLS program is free of faults;',
+    'and what the AI company does with a chat it has answered.',
+  ];
+  if (json) console.log(JSON.stringify({ holds: !bad, problems: bad, lines: r.lines, summary: words, verdict }, null, 2));
+  else {
+    console.log('Trip audit of ' + plain(show) + ', worked out from the chain and the receipts');
+    for (const l of r.lines) console.log('  ' + l.kind.padEnd(8) + ' ' + l.text);
+    console.log('\n' + words.join('\n') + '\n' + verdict);
   }
-  process.exit(result.holds ? 0 : 1);
+  process.exitCode = bad ? 1 : 0;
 })();

@@ -108,7 +108,9 @@ async function rpc(method, params) {
 let line = Promise.resolve();
 function onChain(from, to, data, value) {
   const run = line.then(async () => {
-    const hash = await rpc('eth_sendTransaction', [{ from, to: to || undefined, data, value: value ? '0x' + value.toString(16) : undefined }]);
+    const t = { from, to: to || undefined, data, value: value ? '0x' + value.toString(16) : undefined };
+    t.gas = '0x' + (BigInt(await rpc('eth_estimateGas', [t])) * 2n + 200000n).toString(16);   // plenty of gas: a guess made one second before the block can be too low
+    const hash = await rpc('eth_sendTransaction', [t]);
     for (const end = Date.now() + (K ? 60000 : 4000); Date.now() < end;) {      // a copied chain fetches what it has not seen yet, so it gets longer
       const rc = await rpc('eth_getTransactionReceipt', [hash]);
       if (rc) { if (rc.status !== '0x1') throw new Error('the contract refused'); return rc; }
@@ -427,7 +429,10 @@ async function sendBills(n) {
       if (!alive(n)) return;
       chat.billed = Number(bill.tokens); chat.state = 'billed';
       if (chat.billed > chat.tokens || bill.receipt !== chat.tls.hash) {         // more than the receipt shows, or a bill that names another receipt
-        await call(APP(), 'object', [chat.key]);
+        for (let i = 0; ; i++) {                                                 // an objection that got lost would let the high bill stand, so it is tried again
+          try { await call(APP(), 'object', [chat.key]); break; }
+          catch (e) { if (!alive(n)) return; if (i >= 4) throw new Error('NO OBJECTION to a bill that is too high: ' + e.message); await sleep(300); }
+        }
         if (!alive(n)) return;
         chat.objected = true; chat.state = 'objected';
         feed({ k: 'object', who: chat.name, pid: chat.pid, billed: chat.billed, tokens: chat.tokens });
