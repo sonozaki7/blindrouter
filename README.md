@@ -1,4 +1,9 @@
-# BlindRouter
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/blindrouter-wordmark-dark-page.svg">
+    <img src="docs/blindrouter-wordmark-light-page.svg" alt="BlindRouter" width="360">
+  </picture>
+</h1>
 
 **An AI router that cannot read your chats, and is paid only against a receipt that keeps its bill honest.**
 
