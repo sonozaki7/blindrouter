@@ -1,6 +1,6 @@
 # Build status of BlindRouter (written by the build thread; other threads read this, they do not edit it)
 
-Last update: Sat 26 Dec 2026, 19:44 Thailand time.   State: **READY.** `./check-all.sh` ended with EVERYTHING PASSED at 19:39, in 3 min 40 s, with nothing left running.
+Last update: Sat 26 Dec 2026, 19:43 Thailand time.   State: **READY.** `./check-all.sh` ended with EVERYTHING PASSED at 19:39, in 3 min 40 s, with nothing left running.
 
 Design: "pay on receipt" (SPEC-C.md). README.md, THREAT-MODEL.md, STAGE.md, KLEROS.md and zktls/README.md match it and may be quoted.
 Gone, never mention: trap link / tripwire, watcher, zero-knowledge proof on the phone, locked box.
@@ -31,13 +31,21 @@ Recording, no internet needed, cheater always Cedar:  `CHEAT=Cedar node server.j
 
 With the real DeepSeek behind Alder: an AI agent starts it with the vault tool `run_with_secrets`, so that nobody sees the key:
 
-    command  ["/usr/bin/env","CHEAT=Cedar","REAL=Alder","LAN=1","/bin/bash","/Users/so/.t3/scratch/2026-12-24-https-luma-com-oidh4wlb-think-cf9d2a98/fleet/TRIP/start-real.sh"]
+    command  ["/usr/bin/env","CHEAT=Cedar","REAL=Alder","LAN=1","/bin/bash","<HOME>/.t3/scratch/2026-12-24-https-luma-com-oidh4wlb-think-cf9d2a98/fleet/TRIP/start-real.sh"]
     env      {"DEEPSEEK_API_KEY":"pt://Personal/API - DeepSeek/password"}
 
 `LAN=1` lets phones on the same Wi-Fi join: only at the venue. Leave it out at home. Stop: `./start-real.sh stop`. It must say `Real AI: DeepSeek behind Alder`. At most 150 real chats per start (`REAL_MAX`).
 
 **How long each step takes** (18 people): answers about 5 s for all (a real answer 1 to 3 s). Space: bills and objections under 1 s, "Paid" on the honest phones 3 to 4 s later. Space: court at once. Space: ruling and payout at once. With 150 people at the same moment all answers took 30 to 47 s.
 A second show starts with Space or R.
+
+`<HOME>` is `/Users/so` on the M2 and `/Users/somac` on the M1. The show for Sunday runs from the M2.
+
+## Next steps (the work moved to the M1 on 26 Dec, about 19:45)
+1. On the M1: check that nothing depends on `/Users/so`, then run the checks **one at a time** (8 GB memory), not `check-all.sh`, which runs them side by side. No Rust changes: the build cache was not copied. If `zktls/run.sh` wants to build, only the file dates differ: `touch zktls/tlsn-src/target/release/trip-zktls`.
+2. On stage the appeal is `node kleros-play.mjs` (real Kleros code on a local copy; the juror is our test account). The public case 263 is a bonus: https://v2-testnet.kleros.builders/#/cases/263, opened 19:33, not drawn and not voted at 19:42.
+3. If case 263 gets a ruling, add it to KLEROS.md and here.
+4. On the M2 before the demo: the start command above, then STAGE.md step 2 with one real phone.
 
 ## Pictures (26 Dec, 19:41, real DeepSeek show, big screen 1920x1080)
 In `stage-shots/final/`: `1-ask.png`, `2-bills.png`, `3-court.png`, `4-ruled.png`, `5-under-the-hood.png`.
