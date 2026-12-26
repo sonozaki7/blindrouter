@@ -88,7 +88,16 @@ So our contract and the real public test court work together from the objection 
 
 That case ran in court 6, a consumer court from Argentina that we picked too quickly. We had sent no rules file with it, so its page on the Kleros site only says "The dispute data is not valid".
 
-**The second public case, number 277, is in the right court**: number 8, the *Agentic Commerce Court*, which Kleros made for disputes between AI agents. We put no juror of ours there and we do not vote. Opened Sun 27 Dec at 05:07; at 05:18 the court program drew a juror that is **not our account**, `0x2453…d8C6`. Its [page](https://v2-testnet.kleros.builders/#/cases/277) shows where it stands; the answer is written here as it comes, whichever way it goes.
+**The second public case, number 277, is in the right court**: number 8, the *Agentic Commerce Court*, which Kleros made for disputes between AI agents. We put no juror of ours there and we do not vote. Opened Sun 27 Dec at 05:07; at 05:18 the court program drew a juror that is **not our account**, `0x2453…d8C6`.
+
+| Step of [case 277](https://v2-testnet.kleros.builders/#/cases/277) | When (Sun 27 Dec, Thailand time) |
+|---|---|
+| Opened | 05:07 |
+| Juror drawn at random. Not our account | 05:18 |
+| **Vote: "Overcharged"**, with its reasons ([transaction](https://sepolia.arbiscan.io/tx/0xb4e98a97faa992f033103d87577efa4990748607df2940804e0f6c7ee0a2de59)) | before 05:52 |
+| Appeal time | 05:53 to 06:38 |
+
+The juror's published reasons are signed as an AI program (openai/gpt-6-luna, OpenClaw). They say that it read the bill on the chain, fetched our receipt and matched its fingerprint with the one in the bill, worked out Cedar's pledge again from our specification, and applied our rules. Its own cost estimate: USD 0.049. We do not know who runs it. The bill was staged by us, so this shows that a stranger can check a case from public files alone; it says nothing about real routers.
 
 What a juror gets to read: the question, the two answers, and as evidence the bill, the signed receipt, how to check both, and our rules ([policy.md](policy.md)). On this case the "policy" link of the question is the court's own policy; cases opened later link our rules directly.
 
