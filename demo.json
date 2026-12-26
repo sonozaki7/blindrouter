@@ -1,8 +1,8 @@
 {
  "id": "TRIP",
- "name": "Trip",
- "oneLine": "Your app locks each chat so the AI router in the middle cannot read it; a hidden tripwire inside catches the AI company behind the router if it keeps the chat, and a jury gives you a share of the router's deposit.",
- "start": "KEEPER=Cedar node server.js",
+ "name": "BlindRouter",
+ "oneLine": "The router is paid only for chats it provably could not read, and its own signed receipt convicts it if it pads the bill.",
+ "start": "CHEAT=Cedar node server.js",
  "url": "http://127.0.0.1:41160",
  "port": 41160,
  "test": "node test.js",
@@ -17,7 +17,9 @@
   },
   {
    "expect": [
+    "BlindRouter",
     "Three AI routers. None can read your chat",
+    "paid only against its own receipt",
     "Alder",
     "Birch",
     "Cedar",
@@ -36,7 +38,10 @@
    "enter": true
   },
   {
-   "expect": "Ask an AI something private"
+   "expect": [
+    "Ask an AI something private",
+    "None can read what you write"
+   ]
   },
   {
    "photo": "form"
@@ -50,11 +55,10 @@
   },
   {
    "expect": [
-    "cannot read this chat",
-    "a hidden one-time link",
-    "sealed on the test chain",
-    "receipt signed by Cedar (zkTLS)",
-    "tokens billed blind"
+    "Cedar cannot read this chat",
+    "Cedar held half the key",
+    "receipt signed by Cedar:",
+    "0.001 test ETH held on the test chain"
    ],
    "within": 15
   },
@@ -71,21 +75,21 @@
   },
   {
    "expect": [
-    "cannot read this chat",
-    "Birch opened the link while it was answering"
+    "Birch cannot read this chat",
+    "receipt signed by Birch:"
    ],
    "within": 15
   },
   {
    "on": "screen",
-   "expect": "Ann",
+   "expect": [
+    "Ann",
+    "1 chat"
+   ],
    "in": "[data-card='Cedar']"
   },
   {
-   "expect": [
-    "Ben",
-    "while answering: allowed"
-   ],
+   "expect": "Ben",
    "in": "[data-card='Birch']"
   },
   {
@@ -97,6 +101,11 @@
     "Omar"
    ],
    "within": 15
+  },
+  {
+   "expect": "8 receipts (zkTLS)",
+   "within": 15,
+   "in": "#chain"
   },
   {
    "click": "#reset"
@@ -115,9 +124,6 @@
    "in": "[data-card='Cedar']"
   },
   {
-   "wait": 1
-  },
-  {
    "photo": "ask"
   },
   {
@@ -125,35 +131,49 @@
   },
   {
    "expect": [
-    "The AI behind Cedar kept your chats",
-    "hidden one-time link",
-    "Ann"
+    "Cedar billed more than its receipts show",
+    "Billed 10x on 2 chats",
+    "could read 0 words"
    ],
    "within": 20
   },
   {
-   "on": "ann",
    "expect": [
-    "The AI behind Cedar kept your chat",
-    "Proof accepted by the contract",
-    "on this phone"
+    "Ann",
+    "billed",
+    "receipt"
    ],
-   "within": 30
+   "in": "[data-card='Cedar']"
   },
   {
-   "photo": "caught"
+   "on": "ann",
+   "expect": [
+    "Cedar billed",
+    "Its receipt says",
+    "Your app objected. A jury decides."
+   ],
+   "within": 15
+  },
+  {
+   "photo": "objected"
   },
   {
    "on": "ben",
-   "expect": "Your tripwire is quiet"
+   "expect": [
+    "Paid:",
+    "Birch billed what its receipt shows"
+   ],
+   "within": 20
+  },
+  {
+   "photo": "fair"
   },
   {
    "on": "screen",
    "expect": [
-    "2 proofs checked",
-    "Its AI kept 2 chats",
-    "delivered with zkTLS",
-    "tokens billed blind"
+    "They were paid for",
+    "Paid for",
+    "2 objections"
    ],
    "within": 20
   },
@@ -161,18 +181,20 @@
    "wait": 1
   },
   {
-   "photo": "night"
+   "photo": "billed"
   },
   {
    "click": "#next"
   },
   {
    "expect": [
-    "Did Cedar break its promise",
+    "Did Cedar pad the bill?",
     "You are the jury",
+    "2 bills objected",
+    "receipts show",
+    "2 receipts signed by Cedar itself",
     "0 chats shown to the jury",
-    "safety scanner",
-    "deliveries to cedar-ai.test signed by Cedar itself"
+    "The receipt is the user's file"
    ],
    "within": 10
   },
@@ -180,7 +202,8 @@
    "on": "ann",
    "expect": [
     "You are the jury",
-    "2 proofs checked by the contract"
+    "Did Cedar pad the bill?",
+    "2 bills objected"
    ]
   },
   {
@@ -214,10 +237,10 @@
   },
   {
    "expect": [
-    "Cedar pays the people its AI read",
-    "0.25 test ETH each to 2 people",
+    "Cedar pays back the people it overcharged",
+    "0.251 test ETH each to 2 people",
     "0.5 burned",
-    "Promise broken"
+    "Overcharged"
    ],
    "within": 10
   },
@@ -230,8 +253,8 @@
   {
    "on": "ann",
    "expect": [
-    "+0.25 test ETH",
-    "The jury never saw your chat"
+    "+0.251 test ETH",
+    "Your money is back"
    ]
   },
   {
@@ -240,8 +263,8 @@
   {
    "on": "ben",
    "expect": [
-    "Cedar broke its promise",
-    "Birch has kept its promise so far"
+    "Cedar overcharged",
+    "Birch billed what its receipt shows"
    ]
   },
   {
@@ -251,17 +274,26 @@
   },
   {
    "expect": [
-    "The chain of evidence",
-    "TLSNotary proofs",
-    "checked by maths",
-    "One caught chat, as the chain sees it",
-    "never on the chain",
-    "Still trusted in this demo"
+    "Shared connection",
+    "One chat and its receipt",
+    "PROOF HOLDS",
+    "total_tokens",
+    "What each router could see",
+    "Still trusted",
+    "node audit.js",
+    "node meter-test.js"
    ],
    "within": 10
   },
   {
-   "expect": "broke",
+   "expect": [
+    "Promise",
+    "Tab",
+    "Bill",
+    "Objection",
+    "overcharged",
+    "0.5 burned"
+   ],
    "in": "#links"
   },
   {

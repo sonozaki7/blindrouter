@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#faf6ee">
-<title>Trip</title>
+<title>BlindRouter</title>
 <style>
   :root { --bg:#faf6ee; --panel:#fff; --ink:#191714; --soft:#7b7266; --line:#e9e1d4; --ok:#0c9767; --okbg:#e4f5ed; --bad:#e0412c; --badbg:#fdeae6; }
-  body.hit { --bg:#fdeae6; --line:#f3c9c1; } body.paid { --bg:#e4f5ed; --line:#bfe5d3; }
+  body.hit { --bg:#fdeae6; --line:#f3c9c1; } body.won { --bg:#e4f5ed; --line:#bfe5d3; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; font:17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; transition:background .6s; }
   .ic { display:inline-flex; flex:none; } .ic svg { width:1em; height:1em; }
@@ -27,7 +27,7 @@
   button.co { touch-action:manipulation; display:flex; align-items:center; gap:12px; width:100%; font:inherit; text-align:left; padding:12px 14px; border:2px solid var(--line); border-radius:18px; background:var(--panel); color:var(--ink); transition:transform .1s, border-color .2s; }
   button.co:active { transform:scale(.98); border-color:var(--ink); } button.co:disabled { opacity:.5; }
   .av { width:42px; height:42px; border-radius:50%; background:var(--ink); color:var(--bg); display:grid; place-items:center; font-weight:800; font-size:20px; flex:none; }
-  button.co b { flex:1; font-size:21px; letter-spacing:-.01em; }
+  button.co .nm { flex:1; min-width:0; } button.co b { display:block; font-size:21px; letter-spacing:-.01em; line-height:1.2; } button.co small { display:block; font-size:13px; color:var(--soft); }
   .bond { display:flex; align-items:center; gap:5px; font-weight:700; font-size:13px; padding:5px 10px; border-radius:99px; background:var(--okbg); color:var(--ok); white-space:nowrap; }
   .bubble { border-radius:18px; padding:10px 14px; max-width:88%; overflow-wrap:anywhere; } .q { background:var(--ink); color:var(--bg); align-self:flex-end; border-bottom-right-radius:6px; }
   .a { background:var(--panel); border:1.5px solid var(--line); align-self:flex-start; border-bottom-left-radius:6px; } .a b { display:block; font-size:12px; color:var(--soft); letter-spacing:.04em; text-transform:uppercase; }
@@ -35,13 +35,13 @@
   .st .big { display:flex; align-items:center; gap:12px; font-size:22px; font-weight:800; letter-spacing:-.02em; line-height:1.1; }
   .badge { width:46px; height:46px; border-radius:50%; display:grid; place-items:center; font-size:24px; flex:none; background:var(--okbg); color:var(--ok); }
   .st.hit { border-color:var(--bad); animation:shake .5s; } .st.hit .badge { background:var(--bad); color:#fff; } .st.hit .big { color:var(--bad); }
-  .st.paid { border-color:var(--ok); } .st.paid .big { font-size:34px; color:var(--ok); }
-  .step { display:flex; align-items:center; gap:8px; font-size:15px; color:var(--soft); } .step.done { color:var(--ink); font-weight:600; } .step.done .ic { color:var(--ok); }
+  .st.won { border-color:var(--ok); } .st.won .big { font-size:34px; color:var(--ok); }
+  .step { display:flex; align-items:center; gap:8px; font-size:15px; color:var(--soft); }
   .spin { width:1em; height:1em; border:2px solid var(--line); border-top-color:var(--ink); border-radius:50%; animation:spin .8s linear infinite; flex:none; }
   code { font:12px ui-monospace,Menlo,monospace; color:var(--soft); overflow-wrap:anywhere; }
   .jury { border-radius:22px; padding:18px; background:var(--panel); border:2px solid var(--ink); display:flex; flex-direction:column; gap:12px; }
   .tag { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--soft); display:flex; align-items:center; gap:6px; }
-  .fact { display:flex; align-items:flex-start; gap:10px; font-size:15px; } .fact .ic { font-size:18px; margin-top:2px; color:var(--soft); } .fact.h .ic { color:var(--bad); } .fact.z .ic { color:var(--ok); }
+  .fact { display:flex; align-items:flex-start; gap:10px; font-size:15px; } .fact .ic { font-size:18px; margin-top:2px; color:var(--soft); } .fact.h .ic { color:var(--bad); } .fact.ok .ic { color:var(--ok); }
   .say { border-left:4px solid var(--bad); padding-left:12px; font-style:italic; font-size:15px; }
   .vote { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   button.opt { touch-action:manipulation; font:inherit; font-size:17px; font-weight:800; line-height:1.15; padding:18px 8px; border-radius:16px; border:2px solid var(--line); background:var(--bg); color:var(--ink); transition:all .15s; }
@@ -66,7 +66,8 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   var ICON = {
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-    zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    alert: '<path d="M12 9v4M12 17h.01M10.300 3.900 1.800 18a2 2 0 0 0 1.700 3h17a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"/>',
+    bill: '<path d="M4 2v20l2.700-1.500L9.300 22l2.700-1.500 2.700 1.500 2.600-1.500L20 22V2l-2.700 1.500L14.700 2 12 3.500 9.300 2 6.700 3.500z"/><path d="M8 8.500h8M8 13h8"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     scale: '<path d="M16 16l3-8 3 8a5 5 0 0 1-6 0zM2 16l3-8 3 8a5 5 0 0 1-6 0zM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
     eyeoff: '<path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M1 1l22 22"/>',
@@ -76,17 +77,17 @@
   function ic(n) { var s = el('span', 'ic'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + ICON[n] + '</svg>'; return s; }
   function withIcon(tag, cls, icon, text) { var e = el(tag, cls); e.appendChild(ic(icon)); e.appendChild(el('span', '', text)); return e; }
   function waiting(text) { var w = el('div', 'step'); w.appendChild(el('span', 'spin')); w.appendChild(el('span', '', text)); return w; }
-  var mine = {}, last = null, draft = '', sent = false, sentAt = 0, failSeen = 0, oops = false, proofFor = 0, proofNote = '', buzzed = '';
+  var mine = {}, last = null, draft = '', sent = false, sentAt = 0, failSeen = 0, oops = false, buzzed = '';
   var IDEAS = ['Is this lump on my neck serious?', 'How do I ask my boss for a raise?', 'Should I tell my co-founder I want out?'];
-  var ago = function (s) { return s >= 90 ? Math.round(s / 60) + ' min' : s + ' s'; };
+  var many = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
   function buzz(key, pattern) { if (buzzed === key) return; buzzed = key; try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* no buzzer on this phone */ } }
 
   var room = joinRoom('phone', {
     status: function (s) { $('dot').className = s; $('dot').title = s === 'live' ? 'Live' : s === 'slow' ? 'Connected (slow mode)' : 'Reconnecting…'; },
-    you: function (y) { mine = y.mine || {}; if (document.activeElement !== $('name')) $('name').value = y.name || ''; if (mine.prove) prove(mine.prove); draw(); },
+    you: function (y) { mine = y.mine || {}; if (document.activeElement !== $('name')) $('name').value = y.name || ''; draw(); },
     state: function (s) {
       var was = last && last.app && last.app.trip && last.app.trip.show; last = s; var t = s.app && s.app.trip;
-      if (t && was && t.show !== was) { sent = false; draft = ''; proofNote = ''; failSeen = 0; oops = false; }
+      if (t && was && t.show !== was) { sent = false; draft = ''; failSeen = 0; oops = false; }
       $('count').textContent = ''; $('count').appendChild(ic('users')); $('count').appendChild(el('span', '', String(s.count))); draw();
     },
     message: function (m) { if (m.t === 'error') $('main').textContent = m.error; }
@@ -94,56 +95,30 @@
   $('name').addEventListener('change', function () { var v = $('name').value.trim(); if (v) room.rename(v); });
   $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('name').blur(); });
 
-  // The proof is made here, in this phone's browser. It says one thing: "the hidden link that was opened is inside my sealed chat".
-  // It is tied to this phone's payout address, so nobody else can use it. The chat itself never leaves in the proof.
-  function script(src, cb) { var s = document.createElement('script'); s.src = src; s.onload = function () { cb(); }; s.onerror = function () { cb(new Error('load')); }; document.head.appendChild(s); }
-  function prove(p) {
-    if (proofFor === p.tripwire) return; proofFor = p.tripwire;
-    proofNote = 'Making your proof on this phone'; draw();
-    var fail = function () { proofNote = 'This phone is slow, the server is making your proof'; room.send({ t: 'proofFail' }); draw(); };
-    var go = function (err) {
-      if (err || !window.SlipZK) return fail();
-      window.SlipZK.prove({ lines: p.lines, salt: p.salt, index: 2, threshold: p.tripwire, nonce: p.nonce, mode: 1 }, '/zk/').then(function (b) {
-        proofNote = 'Sending your proof to the contract';
-        room.send({ t: 'proof', proof: b.proof, publicSignals: b.publicSignals, seconds: b.seconds }); draw();
-      }).catch(fail);
-    };
-    if (window.SlipZK) go(); else script('/zk/snarkjs.min.js', function (e) { if (e) return fail(); script('/zk/zk.js', go); });
-  }
-
   function head(box, icon, text) { var big = el('div', 'big'), b = el('span', 'badge'); b.appendChild(ic(icon)); big.appendChild(b); big.appendChild(el('span', '', text)); box.appendChild(big); }
+  function over(chat) { return chat.state === 'objected' || (chat.state === 'billed' && chat.billed > chat.tokens); }   // the bill is higher than the receipt
   function status(t, chat, who) {
-    var box;
-    if (chat.state === 'sending') { box = el('div', 'st'); box.appendChild(waiting(t.lane === 'shared' ? 'Sending your chat' : 'Locking your chat')); return box; }
-    if (chat.state === 'armed') {
-      var quiet = t.step !== 'ask';
-      box = el('div', 'st'); box.id = 'armed';
-      head(box, quiet ? 'check' : 'lock', quiet ? 'Your tripwire is quiet' : who + ' cannot read this chat');
-      box.appendChild(el('p', 'note', quiet ? who + ' has kept its promise so far.' :
-        chat.lane === 'shared' ? 'It went straight to the AI behind ' + who + '. ' + who + (chat.tls ? ' helped hold the connection and saw only scrambled bytes.' : ' carried it and saw only scrambled bytes.') + ' Inside is a hidden one-time link, a tripwire. If that AI keeps your chat and uses it, the link gives it away.'
-        : 'It was locked here, for the AI behind ' + who + '. Inside is a hidden one-time link, a tripwire. If that AI keeps your chat and uses it, the link gives it away.'));
-      if (chat.box && !quiet) box.appendChild(el('code', '', 'all ' + who + ' saw: ' + chat.box.slice(0, 22) + '\u2026'));
-      if (chat.early) box.appendChild(el('p', 'note', 'The AI behind ' + who + ' opened the link while it was answering. That is allowed: your chat still existed then.'));
-      if (chat.sealTx && !quiet) box.appendChild(el('code', '', 'sealed on the test chain ' + chat.sealTx + (chat.lane === 'shared' ? (chat.tls ? ' · receipt signed by ' + who + ' (zkTLS)' : ' · no receipt for this chat') + (chat.tokensProven ? ' · ' + chat.tokens + ' tokens billed blind' : '')
-        : chat.tls ? ' · delivery signed by a notary (zkTLS)' : '')));
-      return box;
+    var box = el('div', 'st'), s = chat.state, say = function (text) { box.appendChild(el('p', 'note', text)); };
+    if (s === 'sending') { box.appendChild(waiting('Sending your chat')); return box; }
+    box.id = over(chat) ? 'objected' : s;
+    if (over(chat)) {
+      box.className = 'st hit'; head(box, 'alert', who + ' billed ' + many(chat.billed, 'token') + '. Its receipt says ' + chat.tokens + '.');
+      say('Your app objected. A jury decides.');
+    } else if (s === 'billed' || s === 'paid') {
+      head(box, s === 'paid' ? 'check' : 'bill', (s === 'paid' ? 'Paid: ' : 'Billed: ') + many(chat.billed, 'token'));
+      say(who + ' billed what its receipt shows.');
+    } else if (s === 'refunded') {
+      box.className = 'st won'; head(box, 'coins', '+' + chat.won + ' test ETH');
+      say(who + ' overcharged you. Your money is back, with a share of its deposit.');
+    } else if (s === 'lost') {
+      head(box, 'scale', 'The jury found the bill right'); say(who + ' keeps the money held for this chat.');
+    } else if (s === 'unbilled') {
+      head(box, 'eyeoff', 'No receipt, no pay'); say(who + ' could not prove this chat. It is not paid for it.');
+    } else {
+      head(box, 'lock', who + ' cannot read this chat');
+      say('It went straight to the AI behind ' + who + '. ' + who + (chat.receipt ? ' held half the key and' : ' carried it and') + ' saw only scrambled bytes.');
+      box.appendChild(el('code', '', (chat.receipt ? 'receipt signed by ' + who + ': ' + many(chat.tokens, 'token') : 'no receipt for this chat') + ' · ' + Number(chat.held) + ' test ETH held on the test chain'));
     }
-    if (chat.state === 'paid') {
-      box = el('div', 'st paid'); box.id = 'paid';
-      head(box, 'coins', '+' + chat.paid + ' test ETH');
-      box.appendChild(el('p', 'note', 'Paid to you from ' + who + '\u2019s deposit. The jury never saw your chat.'));
-      return box;
-    }
-    box = el('div', 'st hit'); box.id = 'hit';
-    head(box, 'zap', 'The AI behind ' + who + ' kept your chat');
-    box.appendChild(withIcon('div', 'step done', 'check', 'Hidden link opened ' + ago(chat.afterSec) + ' after the answer'));
-    if (chat.state === 'proven') {
-      box.appendChild(withIcon('div', 'step done', 'check', 'Proof made ' + (chat.proofBy === 'phone' ? 'on this phone' : 'for you by the server') + ' in ' + chat.proofSec + ' s'));
-      box.appendChild(withIcon('div', 'step done', 'check', 'Proof accepted by the contract'));
-      box.appendChild(el('p', 'note', 'It shows one thing: that link was in your sealed chat. Nobody sees the chat.'));
-      if (chat.claimTx) box.appendChild(el('code', '', 'claim ' + chat.claimTx));
-    } else if (chat.state === 'late') box.appendChild(el('p', 'note', 'Your proof was still on its way when the court ruled, so this round has no share for you.'));
-    else box.appendChild(waiting(proofNote || 'Getting your proof ready'));
     return box;
   }
 
@@ -151,13 +126,14 @@
     var f = t.facts, box = el('div', 'jury'), open = t.step === 'court' && c.open;
     box.appendChild(withIcon('div', 'tag', 'scale', open ? 'You are the jury' : 'The jury has spoken'));
     var h = el('h1'); h.style.margin = '0';
-    if (open) { h.appendChild(document.createTextNode('Did ')); h.appendChild(el('em', '', k)); h.appendChild(document.createTextNode(' break its promise?')); }
-    else h.textContent = t.ruling === 1 ? k + ' broke its promise' : k + ' keeps its deposit';
+    if (open) { h.appendChild(document.createTextNode('Did ')); h.appendChild(el('em', '', k)); h.appendChild(document.createTextNode(' pad the bill?')); }
+    else h.textContent = t.ruling === 1 ? k + ' overcharged' : 'Not proven. ' + k + ' keeps its deposit.';
     box.appendChild(h);
     if (f && open) {
-      box.appendChild(withIcon('div', 'fact h', 'zap', f.trips + ' hidden link' + (f.trips === 1 ? '' : 's') + ' opened ' + (f.min === f.max ? ago(f.min) : f.min + ' to ' + ago(f.max)) + ' after ' + k + ' answered'));
-      box.appendChild(withIcon('div', 'fact z', 'check', f.proofs + ' proof' + (f.proofs === 1 ? '' : 's') + ' checked by the contract'));
-      box.appendChild(withIcon('div', 'fact', 'eyeoff', 'You are shown no chat, and do not need one'));
+      box.appendChild(withIcon('div', 'fact h', 'alert', many(f.objected, 'bill') + ' objected'));
+      box.appendChild(withIcon('div', 'fact h', 'bill', 'billed ' + many(f.billed, 'token') + ', receipts show ' + f.shown));
+      box.appendChild(withIcon('div', 'fact ok', 'check', many(f.receipts, 'receipt') + ' signed by ' + f.signedBy + ' itself'));
+      box.appendChild(withIcon('div', 'fact', 'eyeoff', '0 chats shown to the jury'));
     }
     if (open) box.appendChild(el('div', 'say', k + ': \u201C' + t.defence + '\u201D'));
     var my = mine.caseId === c.id ? mine.vote : null, v = el('div', 'vote');
@@ -178,14 +154,14 @@
     if (!t) return;
     document.title = t.name;
     var names = {}; t.providers.forEach(function (p) { names[p.id] = p.name; });
-    var chat = mine.chat, k = t.keeper ? names[t.keeper] : null;
-    if (sent && !chat && mine.failed && mine.failed !== failSeen) { failSeen = mine.failed; sent = false; oops = true; }   // it arrived but could not be sealed or sent on: say so
+    var chat = mine.chat, k = t.cheater ? names[t.cheater] : null;
+    if (sent && !chat && mine.failed && mine.failed !== failSeen) { failSeen = mine.failed; sent = false; oops = true; }   // it arrived but could not be sent on: say so
     else if (sent && !chat && Date.now() - sentAt > 8000) sent = false;      // no word at all: the question did not arrive, show the form again
-    var mood = chat && chat.state === 'paid' ? 'paid' : chat && (chat.state === 'tripped' || chat.state === 'proven' || chat.state === 'late') ? 'hit' : '';
+    var mood = chat && chat.state === 'refunded' ? 'won' : chat && over(chat) ? 'hit' : '';
     document.body.className = mood;
-    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = mood === 'hit' ? '#fdeae6' : mood === 'paid' ? '#e4f5ed' : '#faf6ee';
+    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = mood === 'hit' ? '#fdeae6' : mood === 'won' ? '#e4f5ed' : '#faf6ee';
     if (mood === 'hit') buzz(t.show + 'hit', [120, 60, 120]);
-    if (mood === 'paid') buzz(t.show + 'paid', 200);
+    if (mood === 'won') buzz(t.show + 'won', 200);
     // While the ask form is up it is left alone (a redraw would eat a tap or what someone is typing); only the buttons are switched on.
     if (!chat && t.step === 'ask' && !sent && $('ask')) { Array.prototype.forEach.call(main.querySelectorAll('button.co'), function (b) { b.disabled = !t.ready; }); return; }
     main.textContent = '';
@@ -194,18 +170,18 @@
 
     if (!chat) {
       if (t.step !== 'ask') { if (!inCourt) { main.appendChild(el('h1', '', 'This round has started.')); main.appendChild(el('p', 'note', 'Watch the big screen. You can vote as the jury soon, and ask in the next round.')); } }
-      else if (sent) main.appendChild(waiting(t.lane === 'shared' ? 'Sending your chat' : 'Locking your chat'));
+      else if (sent) main.appendChild(waiting('Sending your chat'));
       else {
         main.appendChild(el('h1', '', 'Ask an AI something private.'));
         if (oops) main.appendChild(el('p', 'note', 'That did not go through. Tap a router to send it again.'));
-        var ta = el('textarea'); ta.id = 'ask'; ta.rows = 3; ta.maxLength = 160; ta.placeholder = 'Something you would not want kept'; ta.value = draft; ta.setAttribute('aria-label', 'Your question');
+        var ta = el('textarea'); ta.id = 'ask'; ta.rows = 3; ta.maxLength = 160; ta.placeholder = 'Something you would not want read'; ta.value = draft; ta.setAttribute('aria-label', 'Your question');
         ta.oninput = function () { draft = ta.value; }; main.appendChild(ta);
         var ideas = el('div', 'ideas'); IDEAS.forEach(function (i) { var b = el('button', '', i); b.onclick = function () { draft = i; ta.value = i; }; ideas.appendChild(b); }); main.appendChild(ideas);
         main.appendChild(el('p', 'note', 'Three routers. None can read what you write. Tap one to send:'));
         var pick = el('div', 'pick');
         t.providers.forEach(function (p) {
           var b = el('button', 'co'); b.setAttribute('data-p', p.id); b.disabled = !t.ready; b.setAttribute('aria-label', 'Ask ' + p.name);
-          b.appendChild(el('span', 'av', p.name.charAt(0))); b.appendChild(el('b', '', p.name)); b.appendChild(withIcon('span', 'bond', 'lock', Number(t.bond) + ' test ETH'));
+          b.appendChild(el('span', 'av', p.name.charAt(0))); var nm = el('span', 'nm'); nm.appendChild(el('b', '', p.name)); if (p.real === true) nm.appendChild(el('small', '', 'real AI: DeepSeek')); b.appendChild(nm); b.appendChild(withIcon('span', 'bond', 'lock', Number(t.bond) + ' test ETH'));
           b.onclick = function () { sent = true; oops = false; sentAt = Date.now(); room.send({ t: 'ask', text: draft || IDEAS[0], provider: p.id }); draw(); };
           pick.appendChild(b);
         });
@@ -213,7 +189,7 @@
       }
     } else {
       var who = names[chat.pid], st = status(t, chat, who), news = t.step === 'ruled' || mood;
-      if (news) main.appendChild(st);                                             // being caught or paid is the news: it goes above the chat
+      if (news) main.appendChild(st);                                             // an objection or money back is the news: it goes above the chat
       main.appendChild(el('div', 'bubble q', chat.text));
       if (chat.answer) { var a = el('div', 'bubble a'); a.appendChild(el('b', '', who)); a.appendChild(el('span', '', chat.answer)); main.appendChild(a); }
       if (!news) main.appendChild(st);

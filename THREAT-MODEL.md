@@ -40,6 +40,7 @@ Written for a judge who wants to break it.
 - **The app and the router together** can make a false receipt, because then all of the key is in one hand. They would only be cheating themselves: the person's money pays for it.
 - **The contract cannot check a receipt.** It stores the fingerprint. A jury or an auditor looks at the file.
 - **The court.** On stage the server carries the room's vote. With Kleros, only the Kleros court program can decide after an appeal. A court that never answers favours the router: after four weeks the case closes as "billed right".
+- **Objections close when a case opens.** A cheating router could let one pretend person object, open the case at once, and get half its deposit back through that person. Real people then get their held money back, but no share. In the show the app objects for everybody before the case. Possible fix: allow objections during a case too.
 - **The contract** was written and tested by AI models. No human expert reviewed it. Use no real money.
 
 ## If something fails

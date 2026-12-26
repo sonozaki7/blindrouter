@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trip - under the hood</title>
+<title>BlindRouter - under the hood</title>
 <style>
   :root { --bg:#faf6ee; --panel:#fff; --ink:#191714; --soft:#7b7266; --line:#e9e1d4; --ok:#0c9767; --okbg:#e4f5ed; --bad:#e0412c; --badbg:#fdeae6; --amber:#a86400; --amberbg:#fbf0d9; }
   * { box-sizing:border-box; }
@@ -17,7 +17,7 @@
   .grid { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:1.1rem; align-items:start; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:1rem; padding:.9rem 1.1rem; min-width:0; }
   h2 { margin:0 0 .6rem; font-size:.8rem; text-transform:uppercase; letter-spacing:.09em; color:var(--soft); }
-  /* the chain of evidence: one row per link */
+  /* the seven steps: one row each */
   .link { display:grid; grid-template-columns:2rem minmax(0,1fr) auto; gap:.2rem .8rem; padding:.55rem 0; border-top:1px solid var(--line); align-items:start; }
   .link:first-of-type { border-top:0; }
   .num { width:1.7rem; height:1.7rem; border-radius:50%; background:var(--line); color:var(--soft); font-weight:700; font-size:.85rem; display:flex; align-items:center; justify-content:center; }
@@ -25,12 +25,14 @@
   .link b { font-size:1.02rem; } .link p { margin:.1rem 0 0; color:var(--soft); font-size:.86rem; }
   .link .n { font-weight:800; font-size:1.25rem; text-align:right; line-height:1.1; } .link .n small { display:block; font-weight:500; font-size:.7rem; color:var(--soft); white-space:nowrap; }
   .by { display:inline-flex; align-items:center; gap:.3rem; margin-top:.3rem; padding:.1rem .55rem; border-radius:99px; font-size:.74rem; font-weight:700; }
-  .by.math { background:var(--okbg); color:var(--ok); } .by.sig { background:var(--amberbg); color:var(--amber); } .by.chain { background:#efe9dd; color:var(--ink); } .by.people { background:var(--badbg); color:var(--bad); }
+  .by.app { background:var(--okbg); color:var(--ok); } .by.sig { background:var(--amberbg); color:var(--amber); } .by.chain { background:#efe9dd; color:var(--ink); } .by.people { background:var(--badbg); color:var(--bad); }
   .tx { grid-column:2 / -1; font-size:.72rem; color:var(--soft); overflow-wrap:anywhere; }
-  /* one caught chat, as the chain sees it */
+  /* one chat and its receipt */
   dl { margin:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:.3rem .8rem; font-size:.84rem; }
   dt { color:var(--soft); white-space:nowrap; } dd { margin:0; overflow-wrap:anywhere; } dd.mono { font-size:.76rem; }
   dd.never { color:var(--bad); font-weight:600; }
+  pre { margin:.6rem 0 0; padding:.6rem .75rem; background:#efe9dd; border-radius:.5rem; font:.72rem/1.45 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .plain { margin:.5rem 0 0; font-size:.86rem; font-weight:600; }
   .empty { color:var(--soft); font-size:.9rem; }
   ul { margin:0; padding:0; list-style:none; } li { display:flex; gap:.5rem; padding:.32rem 0; font-size:.86rem; border-top:1px solid var(--line); } li:first-child { border-top:0; } li .ic { color:var(--amber); margin-top:.2rem; flex:none; }
   li b { white-space:nowrap; }
@@ -41,16 +43,16 @@
 </style>
 </head>
 <body>
-<header><h1><span id="name">Trip</span><i>.</i> <span>under the hood</span></h1><div id="where" class="mono"></div></header>
+<header><h1><span id="name">BlindRouter</span><i>.</i> <span>under the hood</span></h1><div id="where" class="mono"></div></header>
 <div class="grid">
-  <section class="panel" aria-label="The chain of evidence"><h2>The chain of evidence · every link is a transaction</h2><div id="links"></div></section>
+  <section class="panel" aria-label="The seven steps"><h2>From promise to payout</h2><div id="links"></div></section>
   <div class="stack">
-    <section class="panel"><h2>One caught chat, as the chain sees it</h2><div id="sample"></div></section>
-    <section class="panel" id="routersBox" hidden><h2>What each router could see</h2><div id="routers"></div></section>
-    <section class="panel"><h2>Still trusted in this demo</h2><ul id="trust"></ul></section>
+    <section class="panel"><h2>One chat and its receipt</h2><div id="sample"></div></section>
+    <section class="panel"><h2>What each router could see</h2><div id="routers"></div></section>
+    <section class="panel"><h2>Still trusted</h2><ul id="trust"></ul><p class="plain">The contract cannot read a receipt. Only its fingerprint is on the chain. That is why there is a jury, and an auditor (node audit.js).</p></section>
     <section class="panel"><h2>Do not trust this screen</h2><div class="run">
-      <code>node audit.js</code><span>rebuilds the case from the chain alone and re-checks every proof itself</span>
-      <code>node contract-test.js</code><span>every wrong or out-of-order call the contract must refuse</span>
+      <code>node audit.js</code><span>rebuilds the case from the chain alone and checks every receipt itself</span>
+      <code>node meter-test.js</code><span>every wrong or out-of-order call the contract must refuse</span>
       <code>node test.js</code><span>whole shows with pretend phones that try to cheat, and a search of every byte the routers carried</span>
     </div></section>
   </div>
@@ -58,20 +60,21 @@
 <script>
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  var ICON = { math: '<path d="M20 6L9 17l-5-5"/>', sig: '<path d="M12 20h9M16.500 3.500a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4z"/>', chain: '<path d="M10 13a5 5 0 0 0 7.500.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/>',
+  var ICON = { app: '<path d="M20 6L9 17l-5-5"/>', sig: '<path d="M12 20h9M16.500 3.500a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4z"/>', chain: '<path d="M10 13a5 5 0 0 0 7.500.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/>',
                people: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.900M16 3.100a4 4 0 0 1 0 7.800"/>', warn: '<path d="M12 9v4M12 17h.01M10.300 3.900L1.800 18a2 2 0 0 0 1.700 3h17a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"/>' };
   function ic(n) { var s = el('span', 'ic'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + ICON[n] + '</svg>'; return s; }
   var short = function (h) { h = String(h || ''); return h.length > 22 ? h.slice(0, 10) + '…' + h.slice(-6) : h; };
   var gas = function (l) { return l && l.gas ? Math.round(l.gas / 1000) + 'k gas' : ''; };
-  var BY = { math: 'checked by maths', sig: 'signed by a witness', chain: 'written on the chain', people: 'decided by people' };
+  var many = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
+  var BY = { app: 'checked by your app', sig: 'signed by the router', chain: 'written on the chain', people: 'decided by people' };
 
-  function link(i, title, what, by, n, unit, l, live, bad) {
+  function link(i, title, what, by, n, unit, calls, live, bad) {
     var r = el('div', 'link' + (live ? ' live' : '') + (bad ? ' bad' : ''));
     r.appendChild(el('div', 'num', String(i)));
     var mid = el('div'); mid.appendChild(el('b', '', title)); mid.appendChild(el('p', '', what));
     var pill = el('span', 'by ' + by); pill.appendChild(ic(by)); pill.appendChild(el('span', '', BY[by])); mid.appendChild(pill); r.appendChild(mid);
     var num = el('div', 'n', n == null ? '–' : String(n)); num.appendChild(el('small', '', unit)); r.appendChild(num);
-    if (l && l.tx) r.appendChild(el('div', 'tx mono', 'last ' + short(l.tx) + (gas(l) ? ' · ' + gas(l) : '')));
+    (calls || []).forEach(function (x) { var l = x[1]; if (l && l.tx) r.appendChild(el('div', 'tx mono', x[0] + ' ' + short(l.tx) + (gas(l) ? ' · ' + gas(l) : ''))); });
     return r;
   }
   function row(dl, k, v, cls) { dl.appendChild(el('dt', '', k)); dl.appendChild(el('dd', cls || 'mono', v)); }
@@ -79,55 +82,57 @@
   function draw(t) {
     $('name').textContent = t.name;
     $('where').textContent = 'show ' + t.show + ' · ' + t.step + ' · local test chain ' + t.rpc.replace('http://', '') + ' · contract ' + short(t.contract);
-    var B = t.lane === 'shared', c = t.counts, L = t.ledger, z = t.zktls, box = $('links'); box.textContent = '';
-    box.appendChild(link(1, 'Promise', B ? 'Each router locks a deposit behind "nobody keeps your chat", and names the one AI company its chats go to and the key it signs its receipts with.'
-      : 'Each router locks a deposit behind "nobody keeps your chat", and names the one key its chats are locked for: the key of the AI company behind it.', 'chain', (L.pledge || {}).n || 0, 'deposits', L.pledge, true));
-    box.appendChild(link(2, 'Seal', 'Before a byte is sent: a fingerprint of (router, chat, tripwire, time) and a lock on the tripwire. No chat, no tripwire.' + (B ? '' : ' Then the app locks the chat for the pledged key (X25519, HKDF, AES-256-GCM).'), 'chain', c.sealed, 'chats sealed', L.seal, c.sealed));
-    box.appendChild(link(3, 'Delivery', B ? 'Shared connection (zkTLS): the app and the router hold one TLS connection together, straight to the AI company, each with half of its key. The router never gets the text, and signs a receipt: which AI company, which label' + (z.tokens ? ', and the bill (' + z.tokens + ' tokens so far).' : '.')
-      : z ? 'zkTLS: a notary takes part in the TLS connection without seeing it and signs that the locked box reached the router\'s own server. The routers kept ' + (t.boxed || 0) + ' boxes and could read none.' : 'zkTLS is off: chats go over plain TLS, with no delivery proof.',
-      'sig', z ? c.delivered : null, z ? 'TLSNotary proofs' + (z.sec ? ' · ' + z.sec + ' s · ' + Math.round(z.bytes) + ' bytes' : '') : 'off', L.answered, z && c.delivered));
-    box.appendChild(link(4, 'Opened', 'The watcher reports a tripwire that was opened after the answer. It must fit a lock, so an unopened one cannot be reported. Opened while answering: allowed (' + c.early + ').',
-      'sig', c.opened, 'tripwires', L.hit, c.opened, c.opened));
-    box.appendChild(link(5, 'Proof', 'Zero-knowledge (Groth16): "that tripwire is line 2 of my sealed chat, pay this address". Made on the phone (by the server for a pretend or slow phone), checked by the contract.',
-      'math', c.proven, 'proofs' + (t.proofSec ? ' · ' + t.proofSec + ' s' : '') + (c.proven ? ' · ' + c.byPhone + ' on a phone' : ''), L.claim, c.proven));
+    var c = t.counts, L = t.ledger, z = t.zktls, box = $('links'); box.textContent = '';
+    box.appendChild(link(1, 'Promise', 'Each router locks ' + Number(t.bond) + ' test ETH and pledges: we cannot read your chat, and we are paid only against its receipt. The pledge names its AI company and the key that signs its receipts.',
+      'chain', (L.pledge || {}).n || 0, 'deposits', [['last pledge', L.pledge]], !!L.pledge));
+    box.appendChild(link(2, 'Tab', 'Before a chat is sent, ' + Number(t.hold) + ' test ETH is held for it in the contract, not by the router. A token costs ' + Number(t.price).toFixed(6) + ' test ETH.',
+      'chain', c.tabs, 'chats with money held', [['last tab', L.openFor]], c.tabs));
+    box.appendChild(link(3, 'Shared connection', 'Your app and the router hold one connection together, straight to the AI company, each with half of its key. The split key is what keeps the router from reading. The zkTLS receipt shows what was delivered: which AI company, which label, how many tokens.',
+      'sig', z ? c.receipts : null, z ? 'receipts' + (z.sec ? ' · ' + z.sec + ' s · ' + Math.round(z.bytes) + ' bytes' : '') : 'receipts are off', null, z && c.receipts));
+    box.appendChild(link(4, 'Bill', 'The router bills a chat with the fingerprint of its receipt. No receipt, no pay. A bill nobody objects to in ' + t.objectSeconds + ' s can be paid: ' + c.paidFair + ' paid' + (c.unbilled ? ', ' + many(c.unbilled, 'chat') + ' without a receipt' : '') + '.',
+      'chain', c.billed, 'chats billed', [['last bill', L.bill], ['last payment', L.collect]], c.billed));
+    box.appendChild(link(5, 'Objection', 'Your app compares the bill with its own receipt, and objects when the bill is higher.', 'app', c.objected, 'bills objected', [['last objection', L.object]], c.objected, c.objected));
     var court = t.kleros ? 'Kleros case ' + t.kleros.case + ' (' + t.kleros.stage + ')' : t.secondLook ? 'The room first, then Kleros on appeal' : 'The room\'s vote';
-    box.appendChild(link(6, 'Ruling', court + '. The contract takes the answer only from its court address.', 'people', t.ruling == null ? null : t.ruling === 1 ? 'broke' : 'not proven', 'the court', L.rule, t.ruling != null, t.ruling === 1));
-    box.appendChild(link(7, 'Payout', 'Half of the deposit is split between the addresses named inside the proofs. Half is burned, so a router cannot win its deposit back with pretend users.', 'chain', t.each ? c.paid : null, t.each ? '× ' + t.each + ' test ETH' + (t.burned ? ' · ' + t.burned + ' burned' : '') : 'people', L.pay, !!t.each));
+    box.appendChild(link(6, 'Ruling', court + '. The contract takes the answer only from its court address.', 'people', t.ruling == null ? null : t.ruling === 1 ? 'overcharged' : 'not proven', 'the court', [['case', L.openCase], ['ruling', L.rule]], t.ruling != null, t.ruling === 1));
+    box.appendChild(link(7, 'Payout', 'Each objected chat gets its held money back and an equal share of half the deposit. The other half is burned, so a router cannot win its deposit back with fake users.',
+      'chain', t.each ? c.refunded : null, t.each ? '× ' + t.each + ' test ETH' + (t.burned ? ' · ' + t.burned + ' burned' : '') : 'chats', [['last payout', L.pay]], !!t.each));
 
-    var s = t.sample, sb = $('sample'); sb.textContent = '';
-    if (!s) sb.appendChild(el('div', 'empty', 'No tripwire has gone off yet.'));
-    else {
-      var dl = el('dl');
-      row(dl, 'who', s.who + ' → router ' + s.company + ' (' + s.host + ') → its AI (' + s.ai + ')', 'x');
-      if (s.box) row(dl, 'the router saw', s.box + '…  (a locked box, label ' + s.tag + ')');
-      if (B) row(dl, 'the receipt shows', 'label ' + s.tag + (s.tokensProven ? ' · ' + s.tokens + ' tokens' : ''));
-      row(dl, 'fingerprint', short(s.fingerprint));
-      row(dl, 'lock', short(s.lock));
-      row(dl, 'tripwire', short(s.tripwire) + '  (public only since it was opened)');
-      row(dl, 'opened', s.afterSec + ' s after the answer, by ' + s.by, 'x');
-      row(dl, 'pays', short(s.payTo));
-      row(dl, 'proof inputs', '[fingerprint, 2, tripwire, pays, 1]');
-      if (s.delivery) row(dl, 'delivery', 'zkTLS file ' + short(s.delivery));
-      row(dl, 'the chat', 'never on the chain, never shown to the jury (' + s.chatLetters + ' letters)', 'never');
-      sb.appendChild(dl);
+    var s = t.sample, sb = $('sample'), key = JSON.stringify(s);
+    if (sb.getAttribute('data-key') !== key) {                                    // redrawn only when it changes, so its text can be selected and copied
+      sb.setAttribute('data-key', key); sb.textContent = '';
+      if (!s) sb.appendChild(el('div', 'empty', z ? 'No chat is billed yet.' : 'Receipts are off: no receipt, no pay.'));
+      else {
+        var dl = el('dl');
+        row(dl, 'who', s.who + ' → router ' + s.router + ' → AI company ' + s.ai, 'x');
+        row(dl, 'label', s.label);
+        row(dl, 'on the chain', short(s.chat) + '  (fingerprint of the label)');
+        row(dl, 'receipt shows', many(s.tokens, 'token'), 'x');
+        row(dl, 'router billed', many(s.billed, 'token'), s.billed > s.tokens ? 'never' : 'x');
+        row(dl, 'held', Number(s.held) + ' test ETH', 'x');
+        row(dl, 'pays back to', short(s.payTo) + '  (a fresh address)');
+        row(dl, 'receipt file', short(s.receiptHash) + '  (fingerprint, ' + s.bytes + ' bytes)');
+        row(dl, 'the chat', 'not on the chain, not in the receipt, never shown to the jury (' + s.chatLetters + ' letters)', 'x');
+        sb.appendChild(dl);
+        if (s.receipt) sb.appendChild(el('pre', '', s.receipt.replace(/\r/g, '')));
+      }
     }
-    // Lane B: what each nosy router reports after searching its own copy of every byte (it does that when night falls).
-    $('routersBox').hidden = !B; var rs = $('routers'); rs.textContent = '';
-    if (B) t.routers.forEach(function (r) {
-      var d = el('div', 'rt'), y = r.nosy; d.appendChild(el('b', '', r.router + ' '));
-      d.appendChild(document.createTextNode(y ? 'kept ' + y.kept + (y.kept === 1 ? ' connection' : ' connections') + ', ' + y.bytes + ' bytes. Read: ' + y.words + ' words' + (y.sees ? ', and the name ' + y.sees : '') + '.' : 'pledged to send only to ' + r.ai + '. It searches its copy at night.'));
-      d.appendChild(el('div', 'mono', 'signs with ' + short(r.notaryKey) + (r.notaryUp ? '' : ' (stopped: no receipts until the next show)') + (y && y.sample ? ' · saw ' + y.sample.replace(/^A+/, '').slice(0, 20) + '…' : '')));
+    // What each nosy router reports after searching its own copy of every byte it carried.
+    var rs = $('routers'); rs.textContent = '';
+    t.routers.forEach(function (r) {
+      var d = el('div', 'rt'), y = r.nosy; d.appendChild(el('b', '', r.router + ' ')); if (r.real === true) d.appendChild(el('b', '', '(real AI: DeepSeek) '));
+      d.appendChild(document.createTextNode(y ? 'kept ' + many(y.kept, 'connection') + ', ' + y.bytes + ' bytes. Read: ' + y.words + ' words' + (y.sees ? ', and the name ' + y.sees : '') + '.' : 'sends only to ' + r.ai + '. It searches its copies when the bills go out.'));
+      d.appendChild(el('div', 'mono', (r.notaryKey && r.notaryKey !== 'none' ? 'signs with ' + short(r.notaryKey) + (r.notaryUp ? '' : ' (stopped: no receipts until the next show)') : 'signs no receipts') + (y && y.sample ? ' · saw ' + y.sample.slice(0, 20) + '…' : '')));
       rs.appendChild(d);
     });
 
     var tr = $('trust'); tr.textContent = '';
-    [['Your app', (B ? 'writes the chat' : 'locks the chat') + ' and hides the tripwire, so it knows the tripwire and could open the link itself. On this laptop the server plays the app for every phone. The real thing: an open app on your own device.'],
-     ['Watcher', 'cannot invent a tripwire, but reports the time one was opened. The real thing: several independent watchers.'],
-     B ? ['Router', 'holds half of the connection key and signs the receipts, so it must not work together with the app. It sees who asks, when, the sizes and which AI company, and cannot read the text (by design of TLSNotary, read from its source, not audited; an early version, not meant for production yet). Not hidden yet: for a real AI company, the app would need the router\'s account key.'] : ['Notary', 'must not work together with the app. The real thing: a public notary.'],
-     B ? null : ['Router', 'cannot read a chat, but still sees who asks, when, and a rough size. It can refuse to carry a box.'],
-     ['AI company', 'has to read the chat to answer it. Nothing here stops it from reading; the tripwire and the deposit make keeping it costly.'],
-     ['Setup', 'the one-time setup of the proof system was done on this laptop. The real thing: a public ceremony.'],
-     ['Limit', 'a tripwire catches an AI company that uses what it kept, not one that keeps a chat and never touches it.']].filter(Boolean)
+    [['Your app', 'is played by this laptop. The real thing: an open program on your own device.'],
+     ['Router', 'sees who asks, when, the sizes and which AI company. A person can withhold a receipt and so not pay for one chat; the router then refuses the next. This laptop also sends the routers\' bills.'],
+     ['AI company', 'reads the chat. It does not see who asked, only the router. Nothing here stops it from keeping what it reads.'],
+     ['Account key', 'for the AI company is held by the app in this version. The real thing: the router gives each person a key with a spending limit.'],
+     ['Chain', 'shows every bill and tab in public: who paid which router how much. The real thing: anonymous credits, such as zkAPI.'],
+     ['zkTLS', 'is TLSNotary 0.1 beta. Its own README says it "should not be used in production". Not audited.'],
+     ['Court', 'favours the router when it stays silent. Nobody can object once a case is open, so a cheater could rush one with a fake user; here the app objects for everyone first.']]
       .forEach(function (x) { var li = el('li'); li.appendChild(ic('warn')); var d = el('span'); d.appendChild(el('b', '', x[0] + ' ')); d.appendChild(document.createTextNode(x[1])); li.appendChild(d); tr.appendChild(li); });
   }
   function tick() { fetch('/api/tech').then(function (r) { return r.json(); }).then(draw).catch(function () {}); }

@@ -1,18 +1,19 @@
 'use strict';
-// widths.js: opens Trip's big screen, phone page and "under the hood" page at 7 widths in every step of the show, looks for clipped or overlapping text, takes photos.
-//   node widths.js big     85 people on the keeper's card, long names, long questions
+// widths.js: opens BlindRouter's big screen, phone page and "under the hood" page at 7 widths in every step of the show, looks for clipped or overlapping text, takes photos.
+//   node widths.js big     85 people on the cheater's card, long names, long questions
 //   node widths.js small   a room of 5
-// Own copy of Trip on 41192 (chain 41193), own windowless browser on 41208. Both are stopped at the end.
+// Different pages are photographed at the same time; the 7 widths of one page one after the other.
+// Own copy of the show (big 41192 to 41203, small 41220 to 41231) and own windowless browser (41208 or 41236), so both can run side by side. All stopped at the end.
 const fs = require('fs'), path = require('path'), os = require('os');
 const { spawn } = require('child_process');
-const TRIP = '/Users/so/.t3/scratch/2026-12-24-https-luma-com-oidh4wlb-think-cf9d2a98/fleet/TRIP';
+const TRIP = path.join(__dirname, '..');
 const MODE = process.argv[2] === 'small' ? 'small' : 'big';
 const OUT = path.join(require('os').tmpdir(), 'trip-width-shots'); fs.mkdirSync(OUT, { recursive: true });
-const PORT = 41192, BPORT = 41208, BASE = 'http://127.0.0.1:' + PORT;
+const PORT = MODE === 'small' ? 41220 : 41192, BPORT = PORT + 16, BASE = 'http://127.0.0.1:' + PORT;
 const SIZES = [[320, 568], [375, 667], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]];
 const ONLY = process.env.WIDTHS ? process.env.WIDTHS.split(',').map(Number) : null;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let server = null, browser = null, prof = null, problems = 0;
+let server = null, browser = null, prof = null, problems = 0, said = '';   // said: what the server complained about, printed when the run breaks
 const report = [];
 
 function cdp(wsUrl) {
@@ -103,7 +104,8 @@ const LONGQ = 'I think my business partner of eleven years has been moving money
 const NAMES = ['Wolfeschlegelsteinhau', 'Maria-Fernanda Gómez', 'Bartholomew Maximus', 'Åsa', 'Li', 'Christopher-Alexander', 'Nguyễn Thị Minh Khai', 'Oluwaseun Adebayo-Ife', 'Ann', 'Jo', 'Sebastián', 'Annabelle-Rose W.'];
 
 async function main() {
-  server = spawn(process.execPath, [path.join(TRIP, 'server.js')], { cwd: TRIP, stdio: 'ignore', env: Object.assign({}, process.env, { PORT: String(PORT), CHAIN_PORT: String(PORT + 1), HOST: '127.0.0.1', KEEPER: 'Cedar', PHONE_PROOF_MS: '1500', JURY_SECONDS: '', NAME: '' }) });
+  server = spawn(process.execPath, [path.join(TRIP, 'server.js')], { cwd: TRIP, stdio: ['ignore', 'ignore', 'pipe'], env: Object.assign({}, process.env, { PORT: String(PORT), CHAIN_PORT: String(PORT + 1), HOST: '127.0.0.1', CHEAT: 'Cedar', REAL: '', ZKTLS: '', OBJECT_SECONDS: '22', JURY_SECONDS: '', NAME: '', COURT: '' }) });
+  server.stderr.on('data', d => { said = (said + d).slice(-3000); });
   await until(async () => { try { return (await trip()).ready; } catch (e) { return false; } }, 30000, 'the server');
   const base = path.join(os.homedir(), 'Library/Caches/ms-playwright');
   const bin = fs.readdirSync(base).filter(n => n.startsWith('chromium_headless_shell')).sort().reverse().map(n => fs.readdirSync(path.join(base, n)).map(d => path.join(base, n, d, 'chrome-headless-shell')).find(p => fs.existsSync(p))).find(Boolean);
@@ -127,32 +129,35 @@ async function main() {
     await pretend('Cho', 'Is this lump serious?', 2); await pretend('Dee', 'Draft a message to my landlord', 3); await pretend('Eli', 'How much debt is too much?', 1);
   }
   const want = MODE === 'big' ? 119 : 5;
-  await until(async () => (await trip()).sealed === want, 60000, 'all chats sealed');
+  await until(async () => { const t = await trip(); if (t.zktls && !t.zktls.up) throw new Error('a notary was stopped from outside: ' + t.receipts + ' of ' + want + ' receipts'); return t.asked === want && t.providers.every(p => p.people.every(x => x.s !== 'sending')) && t.receipts === want; }, 180000, 'all chats answered, each with a receipt');
   const late = await openPage(BASE + '/p?as=Late');
-  await look(screen, 'screen-1ask', true); await look(vic, 'phone-2asked', false);
-
+  await Promise.all([look(screen, 'screen-1ask', true), look(vic, 'phone-2asked', false)]);
+  const badN = MODE === 'big' ? 85 : 2, fair = ps => ps.filter(p => p.id !== 3).reduce((a, p) => a + p.chats, 0);
   await host({ t: 'next' });
-  const keptN = MODE === 'big' ? 85 : 2;
-  await sleep(2500); await look(vic, 'phone-3caught', false);
-  await until(async () => (await trip()).proofs === keptN, 120000, 'all proofs');
-  const tech = await openPage(BASE + '/tech.html'); await sleep(1200);              // under the hood, with one caught chat and the routers' own reports on it
-  await look(tech, 'tech-night', false);
-  await look(screen, 'screen-2night', true); await look(vic, 'phone-4proven', false); await look(by, 'phone-4quiet', false); await look(late, 'phone-4late', false);
-
+  // Before the fair bills are paid: OBJECT_SECONDS is long enough to photograph all widths.
+  await until(async () => { const t = await trip(); return t.step === 'bills' && !t.billing && t.cheater === 3 && t.objections === badN && t.nosy && t.nosy.routers === 3; }, 60000, 'all bills and objections');
+  await Promise.all([look(screen, 'screen-2billed', true), look(by, 'phone-3billed', false), look(vic, 'phone-3objected', false)]);
+  if ((await trip()).providers.some(p => Number(p.paid) > 0)) throw new Error('the fair bills were paid before the photos of the bills were finished: raise OBJECT_SECONDS');
+  await until(async () => { const t = await trip(); return t.providers.filter(p => p.id !== 3).every(p => Math.abs(Number(p.paid) - p.asked * Number(t.price)) < 1e-9) && fair(t.providers) === want - badN; }, 60000, 'the fair bills to be paid');
+  const tech = await openPage(BASE + '/tech.html'); await sleep(1200);              // under the hood, with one objected chat and the routers' own reports on it
+  await look(tech, 'tech-bills', false);
+  await Promise.all([look(screen, 'screen-2paid', true), look(by, 'phone-4paid', false), look(late, 'phone-4late', false)]);
   await host({ t: 'next' });
   await until(async () => (await trip()).step === 'court', 10000, 'the court');
   const court = (await web('GET', '/api/state')).court;
   for (let i = 0; i < fake.length; i++) await web('POST', '/api/msg', { key: fake[i].key, name: fake[i].name, msg: { t: 'vote', id: court.id, option: i % 4 ? 0 : 1 } });
   await look(vic, 'phone-5jury', false);
   await ev(vic, () => document.querySelector('[data-opt="0"]').click()); await sleep(400);
-  await look(screen, 'screen-3court', true); await look(vic, 'phone-6voted', false);
-
+  await Promise.all([look(screen, 'screen-3court', true), look(vic, 'phone-6voted', false)]);
   await host({ t: 'next' });
   await until(async () => (await trip()).step === 'ruled', 20000, 'the ruling');
   await sleep(600);
-  await look(screen, 'screen-4ruled', true); await look(vic, 'phone-7paid', false); await look(by, 'phone-7other', false);
+  await Promise.all([look(screen, 'screen-4ruled', true), look(vic, 'phone-7refunded', false), look(by, 'phone-7other', false), look(tech, 'tech-ruled', false)]);
 }
-main().catch(e => { console.log('BROKE: ' + (e.stack || e)); problems++; }).finally(() => {
+main().catch(async e => {
+  problems++; console.log('BROKE: ' + (e.stack || e) + (said ? '\nThe server said:\n' + said : ''));
+  const t = await trip().catch(() => ({})); console.log(JSON.stringify({ step: t.step, billing: t.billing, asked: t.asked, receipts: t.receipts, objections: t.objections, nosy: t.nosy && t.nosy.routers, routers: (t.providers || []).map(p => [p.name, p.chats, p.billed, p.unpaid]) }));
+}).finally(() => {
   console.log(report.join('\n')); console.log('\n' + MODE + ': ' + problems + ' hard problem' + (problems === 1 ? '' : 's') + '. Photos in ' + OUT);
   if (root) root.close(); if (browser) browser.kill(); if (server) server.kill();
   setTimeout(() => { try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {} process.exit(problems ? 1 : 0); }, 800);
