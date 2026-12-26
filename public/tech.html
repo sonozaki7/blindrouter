@@ -41,12 +41,11 @@
   .rt { padding:.45rem 0; border-top:1px solid var(--line); font-size:.86rem; overflow-wrap:anywhere; } .rt:first-child { border-top:0; } .rt .mono { font-size:.76rem; color:var(--soft); }
   .stack { display:grid; gap:1.1rem; min-width:0; }
   @media (max-width:899px) { .grid { grid-template-columns:minmax(0,1fr); } #where { margin-left:0; } .link { grid-template-columns:2rem minmax(0,1fr); } .link .n { grid-column:2; text-align:left; } .link .n small { display:inline; margin-left:.4rem; } }
-  #name img { height:1.25em; width:auto; vertical-align:-.2em; }
-  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }   /* the name as text, for screen readers */
+  h1 #name .logo { width:6.67em; height:1em; line-height:1em; overflow:visible; white-space:nowrap; color:transparent; background:url(/wordmark.svg) left center/contain no-repeat; display:inline-block; vertical-align:.04em; margin-right:.3em; }   /* the name is real text, the logo is painted over it */
 </style>
 </head>
 <body>
-<header><h1><span id="name"><img src="/wordmark.svg" alt=""><span class="sr">BlindRouter</span></span> <span>under the hood</span></h1><div id="where" class="mono"></div></header>
+<header><h1><span id="name"><span class="logo">BlindRouter</span></span> <span>under the hood</span></h1><div id="where" class="mono"></div></header>
 <div class="grid">
   <section class="panel" aria-label="The seven steps"><h2>From promise to payout</h2><div id="links"></div></section>
   <div class="stack">

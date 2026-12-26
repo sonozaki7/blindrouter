@@ -16,7 +16,7 @@
 
   /* top bar: name, the four steps, who is here */
   #top { display:flex; align-items:center; gap:2vw; padding:1.1rem 2.4vw .4rem; }
-  #brand { font-size:1.7rem; font-weight:800; letter-spacing:-.03em; } #brand img { height:1.5em; width:auto; display:block; }
+  #brand { font-size:1.7rem; font-weight:800; letter-spacing:-.03em; } #brand .logo { display:block; width:7.47em; height:1.12em; line-height:1.12em; overflow:visible; white-space:nowrap; color:transparent; background:url(/wordmark.svg) left center/contain no-repeat; }   /* the name is real text, the logo is painted over it */
   #steps { display:flex; gap:.4rem; list-style:none; margin:0 auto; padding:0; }
   #steps li { display:flex; align-items:center; gap:.45rem; padding:.32rem .85rem; border-radius:99px; color:var(--soft); font-weight:600; font-size:.9rem; transition:all .4s; }
   #steps li.on { background:var(--ink); color:var(--bg); } #steps li.done { color:var(--ok); }
@@ -125,12 +125,11 @@
   }
   @media (max-width:479px) { #top { gap:.6rem .7rem; } #brand { font-size:1.3rem; } #steps li { padding:.32rem .6rem; } #steps li:not(.on) span:last-child { display:none; } }
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
-  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }   /* the name as text, for screen readers */
 </style>
 </head>
 <body class="s-ask">
 <header id="top">
-  <div id="brand"><img src="/wordmark.svg" alt=""><span class="sr">BlindRouter</span></div>
+  <div id="brand"><span class="logo">BlindRouter</span></div>
   <ol id="steps" aria-label="Steps of the show"></ol>
   <div id="here"><span id="count">0</span><small>here</small></div>
   <img id="qrs" alt="QR code to join">
