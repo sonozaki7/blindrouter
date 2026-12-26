@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 860" font-family="Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<title>Your app and the router each hold half the key of one connection to the AI. The router signs a receipt that shows only the token count. The contract pays against the receipt, or a jury rules.</title>
+<rect width="1600" height="860" rx="24" fill="#FBF6EE"/>
+<!-- the connection -->
+<g stroke="#1A1814" stroke-width="9">
+<rect x="130" y="180" width="110" height="180" rx="22"/><path d="M175 332h20"/>
+<rect x="1350" y="205" width="130" height="130" rx="18"/><path d="M1385 205v-28M1445 205v-28M1385 363v-28M1445 363v-28M1350 240h-28M1350 300h-28M1508 240h-28M1508 300h-28"/>
+</g>
+<path d="M1415 235q6 29 35 35q-29 6-35 35q-6-29-35-35q29-6 35-35z" fill="#1A1814"/>
+<rect x="290" y="222" width="980" height="96" rx="48" fill="#fff" stroke="#1A1814" stroke-width="6"/>
+<text x="780" y="284" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="38" fill="#736B5E">7f·a2·c9·1e·b8·04·d3·5b·e6·90</text>
+<!-- half keys -->
+<g stroke="#0B875B" stroke-width="10"><circle cx="150" cy="100" r="26"/><path d="M176 100h56M218 86l14 14-14 14"/><path d="M712 100l14-14M712 100l14 14M712 100h118M790 100v26M820 100v26"/>
+<path d="M185 134v26M780 142v60" stroke-width="5" stroke-dasharray="1 13"/></g>
+<g font-size="26" fill="#0B875B" font-weight="600"><text x="256" y="109">half the key</text><text x="854" y="109">the other half</text></g>
+<g font-size="36" fill="#1A1814" font-weight="700" text-anchor="middle"><text x="185" y="420">Your app</text><text x="780" y="376">Router</text><text x="1415" y="420">AI company</text></g>
+<g font-size="26" fill="#736B5E" text-anchor="middle"><text x="185" y="456">writes and reads the chat</text><text x="780" y="412">carries it, cannot read it</text><text x="1415" y="456">reads the chat, answers</text></g>
+<!-- the receipt -->
+<path d="M780 432v64M764 482l16 16 16-16" stroke="#0B875B" stroke-width="6"/>
+<path d="M590 520h380v230l-24-16-24 16-24-16-24 16-24-16-24 16-24-16-24 16-24-16-24 16-24-16-24 16-24-16-24 16-24-16-20 16z" fill="#fff" stroke="#0B875B" stroke-width="6"/>
+<g font-size="26" fill="#1A1814"><text x="622" y="566" font-weight="700">Signed by the router</text></g>
+<rect x="622" y="586" width="300" height="20" rx="4" fill="#1A1814"/><rect x="622" y="616" width="220" height="20" rx="4" fill="#1A1814"/>
+<text x="622" y="694" font-size="40" font-weight="800" fill="#0B875B">22 tokens</text>
+<text x="780" y="806" font-size="26" fill="#736B5E" text-anchor="middle">the chat stays blacked out</text>
+<!-- outcomes -->
+<g stroke="#0B875B" stroke-width="6"><path d="M560 630H440M456 614l-16 16 16 16"/></g>
+<g stroke="#E03E2A" stroke-width="6"><path d="M1000 630h120M1104 614l16 16-16 16"/></g>
+<rect x="110" y="555" width="310" height="150" rx="20" fill="#E6F4EC"/><text x="265" y="618" text-anchor="middle" font-size="32" font-weight="700" fill="#0B875B">Bill = receipt</text><text x="265" y="660" text-anchor="middle" font-size="26" fill="#1A1814">the contract pays</text>
+<rect x="1140" y="535" width="350" height="190" rx="20" fill="#FCE7E3"/><text x="1315" y="590" text-anchor="middle" font-size="32" font-weight="700" fill="#E03E2A">Bill &gt; receipt</text><text x="1315" y="634" text-anchor="middle" font-size="26" fill="#1A1814">a jury rules,</text><text x="1315" y="670" text-anchor="middle" font-size="26" fill="#1A1814">the router loses its deposit</text>
+</svg>

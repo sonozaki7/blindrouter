@@ -4,7 +4,7 @@
 
 **The main point:** the room votes first. The losing side can appeal to Kleros, and then **the Kleros court program itself tells our contract what to do with the money**. Our server does not carry that ruling and could not: the contract refuses it.
 
-Checked on a local copy of the Kleros test network. The show and the play never send anything to a real network.
+Checked on a local copy of the Kleros test network, and one sample case was opened on the public one (below). The show and the play never send anything to a real network.
 
 ## Words
 
@@ -60,7 +60,19 @@ With `JURY=standin` and with `RULING=0` we also act as the Kleros court program'
 
 ## The real Kleros test court (public test network)
 
-`kleros-testnet.sh` opens one real sample case there: juror, open, draw, vote, finish. All steps were rehearsed on local copies, for both answers. Whether the public case was opened, and how it ended, is written in `BUILD-STATUS.md`. The router, its AI company and the overcharged bill in it are staged by us, and the juror is our own account.
+`kleros-testnet.sh` opens one real sample case there: juror, open, draw, vote, finish. All steps were rehearsed on local copies, for both answers. The router, its AI company and the overcharged bill in it are staged by us, and the juror is our own test account.
+
+**State of the public case, number 263** (https://v2-testnet.kleros.builders/#/cases/263), Sat 26 Dec 2026, 20:06 Thailand time:
+
+| Step | State |
+|---|---|
+| Opened on the public Kleros test court | done, 19:33 |
+| Juror drawn at random by the court program | done, 20:05. It drew our own test account |
+| Vote | done, 20:06: answer 1, "Overcharged" |
+| Appeal time, 12 hours | running, until about 08:06 on Sunday 27 Dec |
+| Ruling carried out, money moved | **not yet** |
+
+So this case shows that our contract and the real public test court fit together. It does not show what strangers would decide.
 
 The receipt behind that case is in `kleros-real-evidence/`, with the command to check it.
 
