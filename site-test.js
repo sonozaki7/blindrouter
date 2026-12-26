@@ -1,6 +1,6 @@
 'use strict';
 // site-test.js: the website for one visitor (solo.js, public/site.*): credits in and out, an honest bill, a padded bill, and that the show does not notice.
-// Run: node site-test.js   (about 40 seconds; own server on 41620 to 41631 and pretend AI companies only)
+// Run: node site-test.js   (about 40 seconds; own server on 41620 to 41632 and pretend AI companies only)
 const { spawn, execFileSync } = require('child_process');
 const PORT = 41620, BASE = 'http://127.0.0.1:' + PORT, BILL = 15, SECRET = 'zebra salary ninety', sleep = ms => new Promise(r => setTimeout(r, ms));
 let n = 0, failed = 0, out = '', child = null;
@@ -43,7 +43,7 @@ const near = (a, b) => Math.abs(Number(a) - b) < 1e-9;
   const demo = new Promise(r => { const k = spawn(process.execPath, ['agent-demo.mjs', BASE], { cwd: __dirname }); let t = ''; k.stdout.on('data', d => { t += d; }); k.stderr.on('data', d => { t += d; }); k.on('exit', code => r({ code, t })); });
   const quiet = visitor(); await quiet.web('POST', '/api/credits', { method: 'card', amount: 1, agent: true });
   const [ran, silent] = await Promise.all([demo, quiet.ask(3, 'Nobody objects here')]);
-  check(ran.code === 0 && /matches the receipt/.test(ran.t) && /10 times the receipt/.test(ran.t) && /Objected/.test(ran.t) && /Money back, plus \$5\.00/.test(ran.t) && /2 bills checked, 1 overcharge caught, 0 humans/.test(ran.t), 'the agent script pays the honest bill, objects to the padded one and gets its money back', ran);
+  check(ran.code === 0 && /matches the receipt/.test(ran.t) && /10 times the receipt/.test(ran.t) && /Objected/.test(ran.t) && /appeals to Kleros: a new case/.test(ran.t) && /Kleros court program told the contract: overcharged\s+transaction 0x[0-9a-f]{64}/.test(ran.t) && /Money back, plus \$5\.00/.test(ran.t) && /2 bills checked, 1 overcharge caught, 0 humans/.test(ran.t), 'the agent script pays the honest bill, objects to the padded one, and the Kleros court program gives it its money back', ran);
   check(silent.state === 'paid' && silent.billed === silent.tokens * 10 && silent.paid === silent.billed, 'a buyer who stays silent pays the padded bill: the objection really is the agent\'s own', silent.state);
   check((await quiet.web('POST', '/api/object', { id: silent.id })).status === 400 && (await ann.web('POST', '/api/object', { id: bad.id })).status === 404 && (await quiet.web('POST', '/api/object', { id: bad.id })).status === 404, 'too late, or for somebody else\'s chat, an objection is refused');
   const open = (await Promise.all(['/api/state', '/api/routes', '/api/case', '/api/tech', '/api/account'].map(p => get(p, far)))).map(r => r.text).join('');

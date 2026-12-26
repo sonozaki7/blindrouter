@@ -13,14 +13,17 @@ async function web(method, path, body) {
   if (r.key && path !== '/api/routes') account = r.key;
   return r;
 }
+let court = false;
 const t0 = Date.now(), mark = { over: '!', object: '!', refund: '+', paid: '+', done: '=' };
 try {
   console.log('Buyer without a human, at ' + site + '  (test money)\n');
-  await globalThis.blindBuyer(web, (kind, job, text) => {
+  await globalThis.blindBuyer(web, (kind, job, text, x) => {
+    if (kind === 'jury') court = !!x.kleros;
     if (kind === 'ask' || kind === 'done') console.log('');
-    console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(5) + ' s  ' + (mark[kind] || ' ') + ' ' + text);
+    console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(5) + ' s  ' + (mark[kind] || ' ') + ' ' + text + (x && x.tx ? '\n             transaction ' + x.tx : ''));
   });
-  console.log('\nThe jury here is a small stand-in program. The appeal to Kleros is part of the stage show.');
+  console.log(court ? '\nThe court is the real Kleros program on a local copy of its test network. The juror is our own test account, and the 12 hours of waiting are skipped.'
+    : '\nThe jury here is a small stand-in program: the copy of the Kleros court was not available.');
 } catch (e) {
   console.error('\nStopped: ' + (e.cause ? 'no answer from ' + site + '. Is the server running?' : e.message));
   process.exitCode = 1;

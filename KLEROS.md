@@ -19,6 +19,12 @@ Checked on a local copy of the Kleros test network, and one sample case was open
 - **Juror**: someone who votes. To be picked, a juror locks up PNK, Kleros' juror token.
 - **Dry run**: asking the chain "would you accept this?" without writing anything.
 
+## On the website: an agent takes its case to Kleros
+
+At [/agent](https://blindrouter.qolso.com/agent) a program with no human buys answers, finds a bill ten times its receipt and objects. The router appeals (scripted), and **the Kleros court program decides and tells our contract to move the deposit**. The page shows the transaction of that ruling. In a terminal: `node agent-demo.mjs https://blindrouter.qolso.com`, or without the address for your own copy.
+
+It is the same court code and the same local copy of the test network as below, on a chain of its own (`agent-court.js`), because the 12 hours of appeal time are skipped by moving its clock. The juror is our own test account. In a normal chat on the website a small program plays the jury.
+
 ## Run it
 
     node kleros-play.mjs                 # about a minute: the router appeals, the Kleros jury agrees with the room, the people are paid
@@ -68,17 +74,17 @@ With `JURY=standin` and with `RULING=0` we also act as the Kleros court program'
 
 `kleros-testnet.sh` opens one real sample case there: juror, open, draw, vote, finish. All steps were rehearsed on local copies, for both answers. The router, its AI company and the overcharged bill in it are staged by us, and the juror is our own test account.
 
-**State of the public case, number 263** (https://v2-testnet.kleros.builders/#/cases/263), Sat 26 Dec 2026, 20:06 Thailand time:
+**The public case, number 263, is complete** (https://v2-testnet.kleros.builders/#/cases/263). Thailand time:
 
-| Step | State |
+| Step | When |
 |---|---|
-| Opened on the public Kleros test court | done, 19:33 |
-| Juror drawn at random by the court program | done, 20:05. It drew our own test account |
-| Vote | done, 20:06: answer 1, "Overcharged" |
-| Appeal time, 12 hours | running, until about 08:06 on Sunday 27 Dec |
-| Ruling carried out, money moved | **not yet** |
+| Opened on the public Kleros test court | Sat 26 Dec, 19:33 |
+| Juror drawn at random by the court program. It drew our own test account | 20:05 |
+| Vote: answer 1, "Overcharged" | 20:06 |
+| **The court program carried out the ruling and told our contract.** An account that is not ours pressed the button ([transaction](https://sepolia.arbiscan.io/tx/0x836d7ebe9532bea894097fb8db82b83ca77d8885484a10f0497c455cf670342d)) | Sun 27 Dec, 02:12 |
+| **The money moved**: half of the deposit and the held money to the person, the other half destroyed ([transaction](https://sepolia.arbiscan.io/tx/0xd7eb6bb59aa2f2b5b4a80bbe1ac1e5a5616739aa8ccb43e429f935542efcad9f)) | Sun 27 Dec, 04:50 |
 
-So this case shows that our contract and the real public test court fit together. It does not show what strangers would decide.
+So our contract and the real public test court work together from the objection to the payout. It does not show what strangers would decide: the juror was our own test account, and the overcharging was staged.
 
 The receipt behind that case is in `kleros-real-evidence/`, with the command to check it.
 
@@ -86,7 +92,7 @@ The receipt behind that case is in `kleros-real-evidence/`, with the command to 
 
     KLEROS_COPY=kleros-copy.json node kleros-play.mjs     # plays from a saved copy of the test network, about 20 seconds
 
-A fallback for a place without internet. One of five runs failed while the laptop was very busy, so it is not part of `check-all.sh`.
+A fallback for a place without internet. One of five runs failed while the laptop was very busy, so this play is not part of `check-all.sh`. The agent on the website uses the same saved copy, and `site-test.js` checks it.
 
 ## Not checked
 

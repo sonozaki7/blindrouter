@@ -54,7 +54,7 @@ Needs Node 22, `anvil` (the local test chain from [Foundry](https://getfoundry.s
 
 Real DeepSeek behind Alder: `REAL=Alder DEEPSEEK_API_KEY=... node server.js`. The key goes only to the program that opens the connection. It is never written to a file or a log, and it is blacked out in the receipt. Pretend phones never use the real AI. If the first test chat fails, that router falls back to its stand-in and says so.
 
-Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote closes by itself), `OBJECT_SECONDS=3` (time to object), `REAL_MAX=150` (most chats to the real AI per start), `MAX_PEOPLE=1000`, `COURT=./kleros-court.mjs` (appeal to Kleros, see `KLEROS.md`). The server uses its port and the eleven after it: +1 chain, +2 to +4 the routers, +6 to +8 the stand-in AI companies, +9 to +11 the routers' notaries (the programs that hold the router's half of the key).
+Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote closes by itself), `OBJECT_SECONDS=3` (time to object), `REAL_MAX=150` (most chats to the real AI per start), `MAX_PEOPLE=1000`, `COURT=./kleros-court.mjs` (appeal to Kleros, see `KLEROS.md`). The server uses its port and the twelve after it: +1 chain, +2 to +4 the routers, +6 to +8 the stand-in AI companies, +9 to +11 the routers' notaries (the programs that hold the router's half of the key), +12 the agents' own chain.
 
 ## The show (about a minute)
 
@@ -87,7 +87,7 @@ The moving picture in `README.md` is one show in 24 seconds, on the big screen a
 - The jury is a stand-in: a few lines of code that get the billed and the shown number and nothing else.
 - `/home?fresh=1` forgets the account and the chats of this browser and starts anew.
 
-**The agent** (`/agent`, or `node agent-demo.mjs [address]`): a buyer with no human. It is a small program with fixed rules, `public/agent.js`, the same file on the page and in the terminal. It opens its own account, reads the token count out of each signed receipt, and objects by `POST /api/object`. For such an account the website does not object by itself: a buyer who stays silent for 15 seconds pays the padded bill, and `site-test.js` checks that too. The website checks the signature on the receipt and signs for the agent's test wallet. The jury there is the same small stand-in program.
+**The agent** (`/agent`, or `node agent-demo.mjs [address]`): a buyer with no human. It is a small program with fixed rules, `public/agent.js`, the same file on the page and in the terminal. It opens its own account, reads the token count out of each signed receipt, and objects by `POST /api/object`. For such an account the website does not object by itself: a buyer who stays silent for 15 seconds pays the padded bill, and `site-test.js` checks that too. The website checks the signature on the receipt and signs for the agent's test wallet. The router then appeals (scripted), and the real Kleros court program decides on a local copy of its test network, on a chain of its own (`agent-court.js`, port `PORT + 12`, started when the first agent comes). The juror is our test account and the waiting time is skipped: see [KLEROS.md](KLEROS.md).
 
 ## What is real and what is a stand-in
 

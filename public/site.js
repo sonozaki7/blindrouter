@@ -4,7 +4,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, main = $('main'), query = new URLSearchParams(location.search);
   var page = location.pathname.slice(1); if (page && ['home', 'models', 'model', 'routers', 'chat', 'activity', 'credits', 'how', 'agent'].indexOf(page) < 0) page = 'lost'; page = page || 'home';
-  var GIT = 'https://github.com/sonozaki7/blindrouter';
+  var RULED = 'https://sepolia.arbiscan.io/tx/0x836d7ebe9532bea894097fb8db82b83ca77d8885484a10f0497c455cf670342d', GIT = 'https://github.com/sonozaki7/blindrouter';
   var ICON = {
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', plus: '<path d="M12 5v14M5 12h14"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     bill: '<path d="M4 2v20l2.700-1.500L9.300 22l2.700-1.500 2.700 1.500 2.600-1.500L20 22V2l-2.700 1.500L14.700 2 12 3.500 9.300 2 6.700 3.500z"/><path d="M8 8.500h8M8 13h8"/>',
@@ -138,7 +138,7 @@
       el('ol', 'road', [stop(1, 'alert', 'Your app objects', 'The bill is higher than the receipt.'), stop(2, 'bill', 'A quick first decision', 'Two numbers to compare. Never your chat.'), stop(3, 'scale', 'Appeal to Kleros', 'Only if somebody disagrees. An online jury, drawn at random.'), stop(4, 'coins', 'The money moves', 'A program pays it out, not us.', 'hot')]),
       el('div', 'split', [el('div', 'half good', [el('b', 'num', '50%'), el('span', '', 'of the deposit goes to the people it overcharged')]), el('div', 'half gone', [el('b', 'num', '50%'), el('span', '', 'is destroyed')])]),
       el('div', 'duo2', [el('div', '', [el('b', 'huge num', '1'), el('p', '', [el('b', '', 'case for everybody'), ' a router overcharged in a round, not one case per chat.'])]), el('div', '', [el('b', 'huge num', '$0'), el('p', '', [el('b', '', 'in jury fees'), ' unless somebody appeals. Whoever appeals pays the fee.'])])]),
-      el('p', 'fine', 'In our live show the audience decides first, and Kleros runs as its real program on a local copy. On this website a small program plays the jury.'), link('btn line', '/agent', [ic('play'), 'Watch an agent catch one'])]);
+      el('p', 'fine', ['Kleros here is its real court program on our own copy of its test network, in the live show and for the agent below. The juror is our test account. In a normal chat on this website a small program plays the jury. ', 'We also took one test case through Kleros\' public test court: ', link('', RULED, 'its program told our contract "Overcharged"'), ', and the deposit moved. The juror there was our test account too.']), link('btn line', '/agent', [ic('play'), 'Watch an agent catch one'])]);
     // today and next
     part('tint', [el('h2', 'h', 'What works, and what comes next'), el('div', 'plan', [
       el('div', 'now', [el('h3', '', 'Works today'), items('check', ['Chats the router cannot read', 'A signed receipt, no words in it', 'Money back for a padded bill', 'Appeal to Kleros in the live show'])]),
@@ -152,8 +152,9 @@
   function agent() {
     document.title = 'An agent that checks its bills - BlindRouter';
     var board = el('div', 'runs'), total = el('div'), go = button('btn main', [ic('play'), 'Run the agent'], run), key = null, cards = {};
+    var judge = el('span', '', 'The court is the real Kleros program on our copy of its test network: the juror is our test account, and the 12 hours of waiting are skipped.');
     main.appendChild(el('div', 'wrap sheet agent', [el('h1', 'title', 'An agent that checks its own bills'), el('p', 'sub', 'A program buys AI answers. It reads each receipt and objects by itself.'), el('div', 'acts', go), board, total,
-      el('p', 'fine', ['Test money, example routers, scripted answers. The agent is a small program with fixed rules. Another small program plays the jury here; Kleros runs in our live show. ', link('', GIT + '/blob/main/public/agent.js', 'Read the agent\'s code')])]));
+      el('p', 'fine', ['Test money, example routers, scripted answers. The agent is a small program with fixed rules. ', judge]), el('p', 'links', [link('', RULED, 'A ruling from Kleros\' public test court'), link('', GIT + '/blob/main/public/agent.js', 'The agent\'s code')])]));
     function web(method, path, body) {
       return fetch(path, { method: method, cache: 'no-store', headers: Object.assign({ 'content-type': 'application/json' }, key ? { 'x-account': key } : {}), body: body ? JSON.stringify(body) : undefined })
         .then(function (r) { return r.json(); }).then(function (j) { if (j.key && path !== '/api/routes') key = j.key; return j; });
@@ -170,6 +171,8 @@
       }
       if (kind === 'receipt') { c.bars.appendChild(bar('Receipt', x.used, x.used, 'fair')); text = 'Receipt read'; }
       if (kind === 'match' || kind === 'over') { c.bars.textContent = ''; c.bars.appendChild(bar('Receipt', x.used, x.billed, 'fair')); c.bars.appendChild(bar('Bill', x.billed, x.billed, kind === 'over' ? 'much' : 'fair')); text = kind === 'match' ? 'The bill matches the receipt' : x.used ? 'The bill is ' + Math.round(x.billed / x.used * 10) / 10 + ' times the receipt' : 'The receipt shows no count'; }
+      if (kind === 'jury' && !x.kleros) judge.textContent = 'Another small program plays the jury: the copy of the Kleros court is not available right now.';
+      if (kind === 'ruling') text = [text, el('small', 'mono', x.tx ? 'transaction ' + short(x.tx) : '')];
       if (kind === 'refund') c.box.classList.add('won');
       var was = c.path.querySelector('.spin'); if (was) was.replaceWith(ic(/bad/.test(c.path.lastChild.className) ? 'alert' : 'check')); if (c.path.lastChild) c.path.lastChild.className = c.path.lastChild.className.replace('now', 'done');
       var last = { paid: 'check', refund: 'coins', none: 'eyeoff' }[kind];

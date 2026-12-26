@@ -116,3 +116,5 @@ tr.go { cursor:pointer; } tr.go:hover td { background:#fbf9f5; } .cut { max-widt
 .path li.bad { color:var(--bad); font-weight:700; } .path li.last { font-weight:700; } .path li.last.good { color:var(--ok); }
 .half3 { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:22px; padding:26px 28px; border-radius:18px; background:var(--ink); color:#fff; } .half3 b { display:block; font-size:clamp(44px,6vw,72px); line-height:1.2; letter-spacing:-.04em; } .half3 span { display:block; margin-top:8px; color:#cfc7ba; }
 @media (max-width:820px) { .runs { grid-template-columns:minmax(0,1fr); } .half3 { padding:20px 16px; gap:10px; } .half3 span { font-size:14px; } }
+.run .path small { display:block; font-weight:400; color:var(--soft); }
+.agent .links { display:flex; flex-wrap:wrap; gap:6px 22px; margin-top:10px; font-size:14px; } .agent .links a { text-underline-offset:3px; }

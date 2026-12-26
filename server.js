@@ -32,7 +32,7 @@
    stand-in  this server plays the app for every phone, and it sends each router's bills from that router's own account
    stand-in  the court is the room's vote, carried to the chain by this server
 
- Ports: PORT the show, +1 the chain, +2..4 the routers' tunnels, +6..8 the pretend AI companies, +9..11 the routers' notaries.
+ Ports: PORT the show, +1 the chain, +2..4 the routers' tunnels, +6..8 the pretend AI companies, +9..11 the routers' notaries, +12 the agents' Kleros court (agent-court.js).
 
    CHEAT=Cedar      this router bills ten times too much (default: one of the pretend ones, by chance)
    OBJECT_SECONDS=3 how long a person has to object to a bill
@@ -368,8 +368,9 @@ function tell(chat) { if (chat.person) room.tell(chat.person); }
 
 const REAL_MAX = Number(process.env.REAL_MAX || 150); let realUsed = 0;         // how many chats may go to the real AI from one start to the next. Each is at most 160 letters in and 90 tokens out
 // The website (front page, routes, chat, receipts) uses the same routers, notaries and chain as the show, and keeps its own chats apart.
-const solo = makeSolo({ ethers, PROVIDERS, I, METER, HOLD, PRICE, REAL_HOST, zktls: ZKTLS, pick, clean, eth, seen, sleep, kids, newLabel, pledgeText, bodyFor, wordsOf, deliver, onChain, rpc, era: () => era,
-  APP: () => APP(), ROUTER: pid => ROUTER(pid), HELPER: () => HELPER(), VOTE: () => VOTE(), ready: () => !!(S && meterAddr && acct.length), realMax: REAL_MAX, realUsed: () => realUsed, countReal: () => { realUsed++; } });
+const shared = { ethers, PROVIDERS, I, METER, HOLD, PRICE, REAL_HOST, zktls: ZKTLS, pick, clean, eth, seen, sleep, kids, newLabel, pledgeText, bodyFor, wordsOf, deliver, onChain, rpc, era: () => era,
+  APP: () => APP(), ROUTER: pid => ROUTER(pid), HELPER: () => HELPER(), VOTE: () => VOTE(), ready: () => !!(S && meterAddr && acct.length), realMax: REAL_MAX, realUsed: () => realUsed, countReal: () => { realUsed++; }, OPTIONS, question };
+const solo = makeSolo(shared), agents = require('./agent-court')(makeSolo, shared, PORT + 12);   // the agents' cases go to a Kleros court of their own
 // ---- one question: hold the money, send the chat, keep the receipt
 async function ask(who, text, pid) {
   if (S.step !== 'ask' || !S.ready || S.chats.has(who.id)) return;
@@ -632,7 +633,7 @@ const app = {
   },
   http(r, req, res, url, h) {
     const p = url.pathname;
-    if (solo.http(req, res, url, h)) return true;
+    if (agents(req, res, url, h) || solo.http(req, res, url, h)) return true;
     // What a stranger needs to check the case: where the chain is, whose keys to expect, and the receipt of every billed chat.
     // (A receipt shows the label and the bill, no word of the chat. The receipt of a chat that was not billed stays with the app.)
     if (req.method === 'GET' && p === '/api/case') {

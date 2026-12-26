@@ -29,7 +29,7 @@ A **router** is a company that passes your chat to an AI company; a **token** is
 
 Only the first has a small working demo; the others are ideas. The trick is general: a middleman carries private data, cannot read it, and is paid by use against a receipt that shows how much and never what.
 
-- **AI agents** (programs that act for you). They start to spend money by themselves, and at thousands of small paid calls nobody reads the invoices. With a receipt per call, a program can check every bill, object by itself and be paid back from the deposit. [Watch one do it](https://blindrouter.qolso.com/agent), or run it: `node agent-demo.mjs https://blindrouter.qolso.com`
+- **AI agents** (programs that act for you). They start to spend money by themselves, and at thousands of small paid calls nobody reads the invoices. With a receipt per call, a program can check every bill, object by itself and be paid back from the deposit. [Watch one do it](https://blindrouter.qolso.com/agent), with the real [Kleros](KLEROS.md) court program on a local copy as the judge, or run it: `node agent-demo.mjs https://blindrouter.qolso.com`
 - **Health and longevity.** Health questions are among the most private things people ask an AI, and a leak cannot be undone. A health app could bill by use without ever holding the medical text: the one who knows your name never sees your question.
 - **Help paid by an employer.** A company pays for a legal or mental-health chatbot for its staff. It would see the bill, never the chats.
 - **Any service sold by use through a reseller** (search, translation, speech to text, maps). Today you take the reseller's count on trust. The receipt would stop it from padding the bill.
@@ -44,7 +44,7 @@ In all of these the service at the end still reads the request. BlindRouter remo
 
 In the show, **Space** goes to the next step. You are the jury too: in the Court step, open a pretend phone at http://127.0.0.1:41160/p?as=Ann and tap *Overcharged*. If nobody votes, the cheater keeps its deposit.
 
-Needs Node 22, [Foundry](https://getfoundry.sh) (a local test chain) and, for the receipt program, Rust, `openssl`, `python3` and `nc`. No account.
+Needs Node 22, [Foundry](https://getfoundry.sh) (a local test chain) and, for the receipt program, Rust, `openssl`, `python3`, `nc` and `jq`. No account.
 
 Demo with test money, not audited, and the AI company still reads your chat: more in [DETAILS.md](DETAILS.md) and [THREAT-MODEL.md](THREAT-MODEL.md). OpenRouter has no part in this project.
 
@@ -53,7 +53,7 @@ Demo with test money, not audited, and the AI company still reads your chat: mor
 | [zktls/README.md](zktls/README.md) | Don't trust us: run the checker yourself |
 | [DETAILS.md](DETAILS.md) | every step, pictures, what is real and what is a stand-in, settings, checks |
 | [THREAT-MODEL.md](THREAT-MODEL.md) | who could cheat, and what stops them |
-| [KLEROS.md](KLEROS.md) | the appeal, and case 263 on Kleros' public test court |
+| [KLEROS.md](KLEROS.md) | the appeal, and our case 263, decided on Kleros' public test court |
 | [SPEC-C.md](SPEC-C.md) | the specification |
 
 **Made before the hackathon** (our own kits of 25 December): `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js`, `rude.js`, `kleros-kit.mts`. Everything else of ours was written on 26 and 27 December 2026, with AI coding agents. By others: TLSNotary, Kleros, Foundry, ethers.

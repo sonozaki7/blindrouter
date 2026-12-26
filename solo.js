@@ -23,11 +23,13 @@ const OBJECT_SECONDS = 3, AGENT_SECONDS = 15, AGENT_ACCEPT = 11;                
 const START = '1', TOP_MAX = 100, ACCOUNT_MAX = 500;                              // what a new account starts with, the most in one payment, the most in one account
 const random = () => crypto.randomBytes(16).toString('hex');
 
+let proving = 0; const proofLine = [];                                              // shared by the website and the agents, so together they never take the show's place
+
 module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   const { ethers, PROVIDERS, I, METER, HOLD, PRICE } = x, WEI = ethers.WeiPerEther, BOND = 10n * WEI;
   const DESK = JSON.parse(fs.readFileSync(path.join(__dirname, 'chain/CreditDesk.json'), 'utf8')), U = new ethers.Interface(DESK.usdc.abi), D = new ethers.Interface(DESK.desk.abi);
   const chats = new Map(), accounts = new Map(), record = {}, recent = [];
-  let running = 0, proving = 0; const proofLine = [];
+  let running = 0;
   let realUsed = 0, era = 0, desk = null; const line = [];
   for (const p of PROVIDERS) record[p.id] = { chats: 0, matched: 0, lost: 0, missed: 0, tokens: 0, sec: 0, receipts: 0, words: 0, bytes: 0 };
   const cheat = () => { const p = x.pick('Cedar'); return p && !p.real ? p : PROVIDERS.find(q => !q.real); };
@@ -54,7 +56,9 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     accounts.set(a.key, a);
     a.ready = (async () => {
       await fill();
-      a.contract = (await x.onChain(x.HELPER(), null, METER.bytecode + I.encodeDeploy([x.APP(), x.VOTE(), BILL_SECONDS, a.own ? AGENT_SECONDS : OBJECT_SECONDS, 7 * 24 * 3600]).slice(2))).contractAddress;
+      if (x.kleros) a.k = await x.kleros.open();                                  // agents only: the court is the Kleros court program (agent-court.js)
+      a.contract = (await x.onChain(x.HELPER(), null, METER.bytecode + I.encodeDeploy([x.APP(), a.k ? a.k.address : x.VOTE(), BILL_SECONDS, a.own ? AGENT_SECONDS : OBJECT_SECONDS, 7 * 24 * 3600]).slice(2))).contractAddress;
+      if (a.k) await a.k.bind(x.HELPER(), a.contract);
       for (const p of PROVIDERS) if (p !== cheat()) await write(a, x.ROUTER(p.id), 'pledge', [p.id, ethers.id(x.pledgeText(p)), PRICE], BOND);
       a.nextId = PROVIDERS.length + 1;
       await x.rpc('anvil_impersonateAccount', [a.person]);                        // this server signs for the visitor's test wallet. In the real thing that is their own wallet
@@ -122,7 +126,8 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   }
 
   // ---------------------------------------------------------------- one chat
-  async function play(c, a) {
+  async function play(c, a) { const leave = x.kleros ? await x.kleros.enter() : () => {}; try { await steps(c, a, leave); } finally { leave(); } }
+  async function steps(c, a, leave) {
     const p = PROVIDERS[c.pid - 1], padded = p === cheat();
     // 1. the router's deposit lies in the visitor's contract, and a little of the credits is held, before a byte is sent
     await a.ready; await fill(); c.contract = a.contract;
@@ -162,6 +167,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
       if (!c.objecting) c.late = true;
       else try { c.tx.object = (await call(x.APP(), 'object', [key])).transactionHash; } catch (e) { if (!/too late/.test(e.message)) throw e; c.late = true; }
     }
+    if (fair) leave();
     if (fair || c.late) {                                                           // a buyer who stays silent pays, even a padded bill
       c.state = 'billed'; await x.sleep(c.late ? (AGENT_SECONDS - AGENT_ACCEPT) * 1000 + 300 : (a.own ? AGENT_SECONDS : OBJECT_SECONDS) * 1000 + 300);   // the time to object goes by
       let got;
@@ -177,9 +183,12 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     if (!c.tx.object) c.tx.object = (await call(x.APP(), 'object', [key])).transactionHash;
     c.state = 'objected'; await x.sleep(LOOK_MS * 1.6);
     await call(x.HELPER(), 'openCase', [id]);
-    c.state = 'jury'; await x.sleep(LOOK_MS * 1.6);
-    const jury = (billed, shown) => billed > shown ? 1 : 2;                         // the stand-in jury: two numbers in, one answer out
-    await call(x.VOTE(), 'rule', [id, jury(c.billed, c.tokens)]);
+    if (a.k) c.kleros = await x.kleros.decide(a.k, id, p, c.billed, c.tokens, n => { c.kleros = { case: n }; c.state = 'jury'; }, leave).then(r => Object.assign({ case: c.kleros.case }, r));
+    else {
+      c.state = 'jury'; await x.sleep(LOOK_MS * 1.6);
+      const jury = (billed, shown) => billed > shown ? 1 : 2;                         // the stand-in jury: two numbers in, one answer out
+      await call(x.VOTE(), 'rule', [id, jury(c.billed, c.tokens)]);
+    }
     const rc = await call(x.HELPER(), 'pay', [id, 0, 1]), got = x.seen(rc, 'Paid'), burned = x.seen(rc, 'Burned');
     if (!got) throw new Error('the refund did not go out');
     c.tx.refund = rc.transactionHash;
@@ -233,7 +242,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   }
 
   const view = c => ({ id: c.id, at: c.at, route: c.pid, name: PROVIDERS[c.pid - 1].name, real: c.real, text: c.text, state: c.state, answer: c.answer || null, saw: c.saw || null, tokens: c.tokens || null, billed: c.billed || null,
-    paid: c.paid == null ? null : c.paid, cost: c.cost || null, receipt: c.receipt || null, refund: c.refund || null, share: c.share || null, burned: c.burned || null, contract: c.contract || null, tx: c.tx, failed: c.failed || null });
+    paid: c.paid == null ? null : c.paid, cost: c.cost || null, receipt: c.receipt || null, refund: c.refund || null, share: c.share || null, burned: c.burned || null, contract: c.contract || null, tx: c.tx, kleros: c.kleros || null, failed: c.failed || null });
   const routes = () => ({
     price: usd(PRICE), hold: usd(HOLD), deposit: usd(BOND), start: START, topMax: TOP_MAX, ready: x.ready(), receipts: x.zktls,
     routes: PROVIDERS.map(p => ({ id: p.id, name: p.name, real: !!p.real, host: p.ai.host, cheats: p === cheat(), up: p.notaryUp, left: p.real ? realLeft() : undefined, key: p.notaryKey, record: record[p.id] })),
