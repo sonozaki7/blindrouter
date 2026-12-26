@@ -13,7 +13,7 @@ services:
     environment:
       REAL: Alder
       REAL_MAX: "300"          # most real chats until the host fills up again (F on the host screen)
-      REAL_EACH: "10"          # most real chats of one website visitor
+      REAL_EACH: "10"          # most real chats of one website account
       REAL_DAY: "1000"         # most real chats a day, whatever the host does
       PUBLIC_URL: https://blindrouter.qolso.com
       ROOMKIT_BIND: 0.0.0.0

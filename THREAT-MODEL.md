@@ -32,7 +32,7 @@ Written for a judge who wants to break it.
 
 - **Your app.** In the demo this laptop plays it for every phone, so it sees all chats. The real thing is an open program on your own device.
 - **The AI company** reads the chat. It sees the router's address and a random label, not who asked. Nothing here stops it from keeping what it reads, or from passing it to the router behind your back.
-- **The sealed chip is a stand-in.** The check of its statement is real (signature, program, connection key, freshness), but our server signs in the chip's place. So it shows how an app would refuse an AI company without a proof, and it hides nothing from the stand-in AI company. A real chip moves the trust to the chip's maker.
+- **The sealed chip is a stand-in.** The check of its statement is real (signature, program, the key in the AI company's certificate, freshness; not yet that the chat's own connection used that key), on the website and the agent page only, but our server signs in the chip's place. So it shows how an app would refuse an AI company without a proof, and it hides nothing from the stand-in AI company. A real chip moves the trust to the chip's maker.
 - **The AI company's token count.** The receipt shows what the AI company said it used, not whether that count is right.
 - **What the router sees:** who asks, when, sizes, and which AI company.
 - **The account key.** The app holds a key for the AI company in this version. The real thing: the router hands each person a key with a spending limit.

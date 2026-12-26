@@ -228,7 +228,7 @@
     function go(swap) {
       return function () {
         proof(r, swap).then(function (v) {
-          out.textContent = ''; out.appendChild(el('div', 'verdict ' + (v.ok ? 'ok' : 'bad'), [ic(v.ok ? 'check' : 'alert'), v.ok ? v.why || 'Proof is good: signed by the chip, the published program, this connection, just now. The chat may go.' : 'Refused, nothing is sent: ' + v.why + '.']));
+          out.textContent = ''; out.appendChild(el('div', 'verdict ' + (v.ok ? 'ok' : 'bad'), [ic(v.ok ? 'check' : 'alert'), v.ok ? v.why || 'Proof is good: signed by the chip, the published program, the AI company\'s own key, just now. The chat may go.' : 'Refused, nothing is sent: ' + v.why + '.']));
           if (v.statement) { raw.textContent = JSON.stringify(v.statement, null, 1); more.hidden = false; }
         }).catch(function () { out.textContent = 'No connection to the server. Try again.'; });
       };
@@ -409,7 +409,7 @@
 
   (function start() {
     Promise.all([web('GET', '/api/routes'), web('GET', '/api/account')]).then(function (x) {
-      info = x[0]; purse = x[1]; showPurse(); if (page === 'model' && chosen && !route(chosen)) page = 'lost'; if (!route(chosen)) chosen = (info.routes.filter(function (r) { return r.real; })[0] || info.routes[0]).id;
+      info = x[0]; purse = x[1]; showPurse(); if (page === 'model' && chosen && !route(chosen)) page = 'lost'; if (!route(chosen)) chosen = (info.routes.filter(function (r) { return r.real && r.left; })[0] || info.routes.filter(function (r) { return !r.real && !r.cheats; })[0] || info.routes[0]).id;
       if (!purse.key) save('blindrouter.key', null);
       main.textContent = ''; ({ home: home, models: models, model: oneModel, routers: routers, chat: chat, activity: activity, credits: credits, how: how, agent: agent, lost: lost })[page]();
     }).catch(function (e) { if (info) throw e; main.textContent = ''; main.appendChild(el('div', 'wrap', el('div', 'empty', el('p', 'muted', 'The server is starting. One moment.')))); setTimeout(start, 1500); });

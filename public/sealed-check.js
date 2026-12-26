@@ -30,7 +30,7 @@
         if (s.connectionKey !== String(o.connectionKeyFingerprint).toLowerCase()) return no('connection');
         if (o.nonce != null && s.nonce !== String(o.nonce)) return no('nonce');
         var age = ((o.now || Date.now()) - Date.parse(s.time)) / 1000;
-        if (!(age <= (o.maxAgeSeconds || MAX_AGE_SECONDS)) || age < -60) return no('old');
+        if (!(age <= (o.maxAgeSeconds || MAX_AGE_SECONDS)) || age < -600) return no('old');
         return { ok: true, code: null, why: null, reason: null, chip: s.chip };
       });
   }

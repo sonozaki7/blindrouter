@@ -222,8 +222,8 @@
     if (!document.body.classList.contains('host')) return;
     fetch('/api/host' + location.search, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: t }) }).then(function (r) { return r.json(); }).then(function (x) {
       var b = $('real'), n = x.real; b.hidden = !n; if (!n) return;
-      b.textContent = 'AI ' + n.left; b.className = n.left < 30 ? 'low' : '';
-      b.title = n.left + ' real DeepSeek chats left. ' + n.today + ' of ' + n.day + ' used today. Press F to fill up to ' + n.of;
+      b.textContent = 'AI ' + n.left + (n.site < 20 ? ', website ' + n.site : ''); b.className = n.left < 30 || n.site < 20 ? 'low' : '';
+      b.title = n.left + ' real DeepSeek chats left, ' + n.site + ' of them for the website. ' + n.today + ' of ' + n.day + ' used today. Press F to fill up to ' + n.of;
     }).catch(function () {});
   }
   $('real').onclick = function () { real('fill'); }; setInterval(function () { real('real'); }, 5000); setTimeout(function () { real('real'); }, 800);

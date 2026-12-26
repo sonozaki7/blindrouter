@@ -369,7 +369,7 @@ function tell(chat) { if (chat.person) room.tell(chat.person); }
 
 const real = require('./real-budget')({ all: Number(process.env.REAL_MAX || 150), each: Number(process.env.REAL_EACH || 10), day: Number(process.env.REAL_DAY || 1000) });   // how many chats may go to the real AI. Each is at most 160 letters in and 90 tokens out
 // The website (front page, routes, chat, receipts) uses the same routers, notaries and chain as the show, and keeps its own chats apart.
-// Who can read the chat at the AI company? 1: it reads it. 2: it promises not to keep it. 3: it runs in a sealed chip, and the app checks the chip's signed statement
+// Who can read the chat at the AI company? 1: it reads it. 2: it promises not to keep it. 3: it runs in a sealed chip, and the website (not the show) checks the chip's signed statement
 // before it sends a word. The chip is a stand-in: this program signs in its place (sealed.js). A real AI company behind the router is always level 1.
 const LEVEL = { Alder: 1, Birch: 3, Cedar: 2 }, chips = {};
 const levelOf = p => p.real ? 1 : LEVEL[p.name] || 1;

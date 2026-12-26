@@ -73,7 +73,7 @@ function checkStatement(s, { chipMakerPublicKey, expectedProgramFingerprint, con
   if (s.connectionKey !== String(connectionKeyFingerprint).toLowerCase()) return no('connection');
   if (nonce != null && s.nonce !== String(nonce)) return no('nonce');
   const age = ((now || Date.now()) - Date.parse(s.time)) / 1000;
-  if (!(age <= (maxAgeSeconds || MAX_AGE_SECONDS)) || age < -60) return no('old');   // also refuses a time that cannot be read, or one from the future
+  if (!(age <= (maxAgeSeconds || MAX_AGE_SECONDS)) || age < -600) return no('old');   // also refuses a time that cannot be read, or one from the future
   return { ok: true, code: null, why: null, reason: null, chip: s.chip };
 }
 
