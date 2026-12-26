@@ -42,7 +42,9 @@ In all of these the service at the end still reads the request. BlindRouter remo
     ./zktls/run.sh                # the receipt program: build it first, see zktls/README.md
     CHEAT=Cedar node server.js    # the website: http://127.0.0.1:41160/home   the show: http://127.0.0.1:41160/ then P and Space
 
-Needs Node 22 and [Foundry](https://getfoundry.sh) (a local test chain). No account.
+In the show, **Space** goes to the next step. You are the jury too: in the Court step, open a pretend phone at http://127.0.0.1:41160/p?as=Ann and tap *Overcharged*. If nobody votes, the cheater keeps its deposit.
+
+Needs Node 22, [Foundry](https://getfoundry.sh) (a local test chain) and, for the receipt program, Rust, `openssl`, `python3` and `nc`. No account.
 
 Demo with test money, not audited, and the AI company still reads your chat: more in [DETAILS.md](DETAILS.md) and [THREAT-MODEL.md](THREAT-MODEL.md). OpenRouter has no part in this project.
 

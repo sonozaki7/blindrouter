@@ -50,8 +50,8 @@
   // A model is named by the AI that answers, and by the example router that carries the chat to it.
   function model(r) {
     if (r.real) return { name: 'DeepSeek Chat', say: 'The real DeepSeek. Answers in this demo are short.' };
-    if (r.cheats) return { name: 'Demo AI (scripted)', say: 'Its router bills ten times too much, on purpose. Watch your app catch it.' };
-    return { name: 'Demo AI (scripted)', say: 'A stand-in AI behind an honest router. The receipt and the payment work the same.' };
+    if (r.cheats) return { name: 'Demo AI', say: 'Its router bills ten times too much, on purpose. Watch your app catch it.' };
+    return { name: 'Demo AI', say: 'Scripted answers from a stand-in AI behind an honest router. The receipt and the payment work the same.' };
   }
   var behind = function (r) { return r.real ? 'DeepSeek, real AI' : 'demo AI'; };
   function kind(r) { return r.real ? el('span', 'tag ok', 'real AI') : r.cheats ? el('span', 'tag bad', 'cheats on purpose') : null; }
@@ -65,12 +65,12 @@
     var go = tip(button('send', ic('up'), fire), 'Send'); go.setAttribute('aria-label', 'Send');
     var chips = el('div', 'chips'); chips.setAttribute('role', 'radiogroup'); chips.setAttribute('aria-label', 'Example router');
     info.routes.forEach(function (r) {
-      var b = button('chip', [av(r), r.name, el('small', '', '→ ' + (r.cheats ? 'demo AI, cheats on purpose' : behind(r)))], function () { chosen = r.id; box.paint(); ta.focus(); });
+      var b = button('chip', [av(r), r.name, el('small', r.cheats ? 'down' : r.real ? 'up' : '', '→ ' + (r.cheats ? 'demo AI, cheats on purpose' : behind(r)))], function () { chosen = r.id; box.paint(); ta.focus(); });
       b.dataset.r = r.id; b.setAttribute('role', 'radio'); chips.appendChild(b);
     });
     function fire() { var t = ta.value.trim(); if (!t) { ta.focus(); return; } onSend(t, chosen, ta); }
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); fire(); } });
-    var box = el('div', 'box', [ta, el('div', 'row', [el('div', 'pickers', [el('small', '', 'Send through an example router, the company in the middle'), chips]), go])]); box.ta = ta; box.go = go;
+    var box = el('div', 'box', [ta, el('div', 'row', [el('div', 'pickers', [el('small', '', 'Send through an example router'), chips]), go])]); box.ta = ta; box.go = go;
     box.paint = function () { Array.prototype.forEach.call(chips.children, function (b) { b.setAttribute('aria-checked', String(Number(b.dataset.r) === chosen)); }); }; box.paint(); return box;
   }
   var warn = function () { return el('p', 'fine', 'Demo: this website stands in for your app. Do not type real secrets.'); };
@@ -80,18 +80,18 @@
   // ---------------------------------------------------------------- front page
   // Other private routers, as their own pages describe them. Every line was read on 27 December 2026 at the address it links to.
   var OTHERS = [   // the sign in front: 1 good for you, 0 not, 2 partly
-    ['OpenRouter, private (:tee) models', 'https://openrouter.ai/blog/announcements/tee-encrypted-inference/', [0, 'Yes, before it seals it for a protected chip'], [2, 'Only models in such chips'], [0, 'No automatic refund described']],
-    ['OLLM with Phala', 'https://docs.phala.com/phala-cloud/confidential-ai/faqs', [2, 'Only inside a protected chip'], [2, 'Only models in such chips'], [0, 'No automatic refund described']],
-    ['Reclaim llm-x402', 'https://github.com/reclaimprotocol/llm-x402', [0, 'Yes. It proves which model answered'], [1, 'Yes'], [2, 'Fixed price per request']],
-    ['Routstr', 'https://docs.routstr.com/client/payments/', [0, 'Yes, except in its Tinfoil mode'], [1, 'Yes'], [2, 'Only unused money comes back']]
+    ['OpenRouter, private (:tee) models', 'https://openrouter.ai/blog/announcements/tee-encrypted-inference/', [0, 'No, it reads it before sealing it'], [2, 'Only models in such chips'], [0, 'No automatic refund described']],
+    ['OLLM with Phala', 'https://docs.phala.com/phala-cloud/confidential-ai/faqs', [2, 'Except inside a protected chip'], [2, 'Only models in such chips'], [0, 'No automatic refund described']],
+    ['Reclaim llm-x402', 'https://github.com/reclaimprotocol/llm-x402', [0, 'No. It proves which model answered'], [1, 'Yes'], [2, 'Fixed price per request']],
+    ['Routstr', 'https://docs.routstr.com/client/payments/', [2, 'Only in its Tinfoil mode'], [1, 'Yes'], [2, 'Only unused money comes back']]
   ];
   function versus() {
-    var b = el('tbody'), L = ['Router', 'Reads your chat', 'Any AI company', 'Overcharged'];
+    var b = el('tbody'), L = ['Router', 'Chat hidden', 'Any AI company', 'Overcharged'];
     var sign = function (c) { return el('span', 'sign s' + c[0], [ic(['cross', 'check', 'dash'][c[0]]), el('span', '', c[1])]); };
     var tr = function (cls, cells) { return el('tr', cls, cells.map(function (c, i) { return i ? kv(L[i], sign(c)) : el('td', '', c); })); };
-    b.appendChild(tr('us', [el('b', '', 'BlindRouter'), [1, 'No, it holds half of a key'], [1, 'Yes'], [1, 'You get your money back']]));
+    b.appendChild(tr('us', [el('b', '', 'BlindRouter'), [1, 'Yes, it holds half of a key'], [1, 'Yes'], [1, 'You get your money back']]));
     OTHERS.forEach(function (o) { b.appendChild(tr('', [link('', o[1], o[0]), o[2], o[3], o[4]])); });
-    return el('div', 'card scroll vs', table('stack', ['', 'Can the router read your chat?', 'Works with ordinary AI companies', 'If you are overcharged'], b));
+    return el('div', 'card scroll vs', table('stack', ['', 'Is your chat hidden from the router?', 'Works with ordinary AI companies', 'If you are overcharged'], b));
   }
   // Three small drawings, one idea each: sealed on the way, a receipt without words, a bill ten times its receipt.
   var ART = {
@@ -116,7 +116,7 @@
     if (liar) w.appendChild(el('div', 'card caught', [el('div', '', [el('h2', 'h', 'See a router get caught'), el('p', '', liar.name + ', our example cheater, bills ten times what its own receipt shows.'), link('btn main', '/chat?r=' + liar.id + '&demo=1', ['Watch ' + liar.name + ' get caught', ic('right')])]),
       el('div', 'versus num', [el('div', '', [el('b', 'x', '10×'), el('small', '', 'the bill')]), el('span', 'ne', '≠'), el('div', '', [el('b', '', '1×'), el('small', '', 'the receipt')])])]));
     w.appendChild(el('section', '', [top('Three example routers to try', 'Made-up companies that carry your chat to an AI. Each loses its deposit of ' + usd(info.deposit) + ' if it overcharges.', link('more', '/routers', ['Compare', ic('right')])),
-      el('div', 'three', info.routes.map(function (r) { var x = r.record; return link('card mini', '/model?r=' + r.id, [av(r, true), el('span', '', [el('b', '', r.name), el('small', '', r.cheats ? 'cheats on purpose' : '→ ' + behind(r))]), el('span', 'right num', [el('small', x.lost ? 'down' : 'up', x.lost ? many(x.lost, 'overcharge') + ' caught' : x.matched ? many(x.matched, 'bill') + ' matched' : '')])]); }))]));
+      el('div', 'three', info.routes.map(function (r) { var x = r.record; return link('card mini', '/model?r=' + r.id, [av(r, true), el('span', '', [el('b', '', r.name), el('small', r.cheats ? 'down' : r.real ? 'up' : '', r.cheats ? 'cheats on purpose' : '→ ' + behind(r))]), el('span', 'right num', [el('small', x.lost ? 'down' : 'up', x.lost ? many(x.lost, 'overcharge') + ' caught' : x.matched ? many(x.matched, 'bill') + ' matched' : '')])]); }))]));
     w.appendChild(el('section', '', [top('How it differs from other private routers', 'As their own pages describe them on 27 December 2026.'), versus()]));
     w.appendChild(el('p', 'limits', ['Demo with test money. The AI company still reads your chat. Not audited. ', link('', '/how', 'How it works →')]));
     main.appendChild(w);
@@ -135,7 +135,7 @@
     // what happens to a cheater
     var stop = function (n, i, b, t, cls) { return el('li', cls || '', [el('span', 'dot', ic(i)), el('b', '', b), el('span', '', t)]); };
     part('', [el('h2', 'h', 'What if the router cheats?'), el('p', 'sub', 'It put down a deposit first. That is what it loses.'),
-      el('ol', 'road', [stop(1, 'alert', 'Your app objects', 'The bill is higher than the receipt.'), stop(2, 'bill', 'A quick first decision', 'Two numbers to compare. Never your chat.'), stop(3, 'scale', 'Appeal to Kleros', 'An online jury, drawn at random.', 'hot'), stop(4, 'coins', 'The money moves', 'A program pays it out, not us.')]),
+      el('ol', 'road', [stop(1, 'alert', 'Your app objects', 'The bill is higher than the receipt.'), stop(2, 'bill', 'A quick first decision', 'Two numbers to compare. Never your chat.'), stop(3, 'scale', 'Appeal to Kleros', 'Only if somebody disagrees. An online jury, drawn at random.'), stop(4, 'coins', 'The money moves', 'A program pays it out, not us.', 'hot')]),
       el('div', 'split', [el('div', 'half good', [el('b', 'num', '50%'), el('span', '', 'of the deposit goes to the people it overcharged')]), el('div', 'half gone', [el('b', 'num', '50%'), el('span', '', 'is destroyed')])]),
       el('div', 'duo2', [el('div', '', [el('b', 'huge num', '1'), el('p', '', [el('b', '', 'case for everybody'), ' a router overcharged in a round, not one case per chat.'])]), el('div', '', [el('b', 'huge num', '$0'), el('p', '', [el('b', '', 'in jury fees'), ' unless somebody appeals. Whoever appeals pays the fee.'])])]),
       el('p', 'fine', 'In our live show the audience decides first, and Kleros runs as its real program on a local copy. On this website a small program plays the jury.')]);
@@ -151,16 +151,15 @@
   // ---------------------------------------------------------------- models
   function models() {
     document.title = 'Models - BlindRouter';
-    main.appendChild(el('div', 'wrap desk', [el('div', 'head', el('div', '', [el('h1', 'title', 'Models'), el('p', '', 'The AI that answers. Alder, Birch and Cedar are made-up routers that carry your chat to it.')])), el('div', '', info.routes.map(function (r) {
-      var m = model(r);
-      return link('card item', '/model?r=' + r.id, [el('div', 'l1', [av(r), el('b', '', m.name + ', via ' + r.name), kind(r)]), el('p', '', m.say), el('div', 'bits num', [el('span', '', perM()), el('span', 'own', usd(info.deposit) + ' deposit'), el('span', '', record(r))])]);
+    main.appendChild(el('div', 'wrap desk', [el('div', 'head', el('div', '', [el('h1', 'title', 'Models'), el('p', '', 'The AI that answers, and the example router that carries your chat to it.')])), el('div', 'three', info.routes.map(function (r) {
+      return link('item ' + (r.cheats ? 'cheat' : r.real ? 'good' : ''), '/model?r=' + r.id, [av(r, true), el('b', '', model(r).name), el('span', 'thru', ['through ' + r.name, r.cheats || r.real ? kind(r) : el('span', 'tag', 'honest')]), el('span', 'num', perM()), record(r)]);
     }))]));
   }
   function oneModel() {
     var r = route(chosen), m = model(r), x = r.record, box = function (s, b) { return el('div', 'card num', [el('small', '', s), el('b', '', b)]); }, li = function (i, t) { return el('li', '', [ic(i), t]); };
     document.title = m.name + ' - BlindRouter';
     var key = el('div', 'card pad mono', r.key || 'off'); key.style.overflowWrap = 'anywhere'; key.style.marginTop = '10px';
-    main.appendChild(el('div', 'wrap sheet', [el('div', 'head', [el('div', 'who', [av(r, true), el('h1', 'title', m.name + ', via ' + r.name)]), link('btn main small', '/chat?r=' + r.id, r.cheats ? 'Catch it' : 'Try this model')]),
+    main.appendChild(el('div', 'wrap sheet', [el('div', 'head', [el('div', 'who', [av(r, true), el('h1', 'title', m.name + ', via ' + r.name)]), link('btn main', '/chat?r=' + r.id + (r.cheats ? '&demo=1' : ''), r.cheats ? 'Watch it get caught' : 'Try this model')]),
       el('div', 'slug', ['example router', kind(r), record(r)]), el('p', '', m.say),
       el('div', 'five num', [box('Price per 1M tokens', usd(Number(info.price) * 1e6)), box('Router\'s deposit', usd(info.deposit)), box('Held per chat', usd(info.hold)), box('Receipt made in', x.receipts ? (x.sec / x.receipts).toFixed(1) + ' s' : '–')]),
       el('h3', '', 'What the router sees'), el('div', 'sees', [el('div', 'card pad no', [el('b', '', 'Never'), el('ul', '', [li('eyeoff', 'What you ask'), li('eyeoff', 'What the AI answers')])]), el('div', 'card pad yes', [el('b', '', 'Always'), el('ul', '', [li('eye', 'That you asked, and when'), li('eye', 'Which AI company, and how many tokens')])])]),
@@ -170,20 +169,21 @@
   function routers() {
     document.title = 'Routers - BlindRouter';
     var list = info.routes.slice().sort(function (a, b) { return (a.record.lost - b.record.lost) || (b.record.matched - a.record.matched); }), b = el('tbody');
-    list.forEach(function (r) { var x = r.record; b.appendChild(el('tr', '', [el('td', '', el('div', 'who', [av(r, true), el('div', '', [el('span', 'duo', [link('', '/model?r=' + r.id, r.name), el('span', 'tag', 'example router')]), el('small', '', '→ ' + behind(r) + (r.cheats ? ', cheats on purpose' : ''))])])), kv('Bills matched', el('span', x.matched ? 'up' : '', x.matched), 'num'), kv('Overcharges', el('span', x.lost ? 'down' : '', x.lost), 'num'), kv('Tokens carried', x.tokens.toLocaleString('en'), 'num'), kv('Words read', x.words, 'num'), kv('Deposit', usd(info.deposit), 'num')])); });
-    main.appendChild(el('div', 'wrap desk', [el('div', 'head', el('div', '', [el('h1', 'title', 'Routers'), el('p', '', 'Example router companies for this demo. Each carries your chat to an AI company and puts down a deposit.')])), el('div', 'card scroll', table('stack', ['Router', 'Bills matched', 'Overcharges caught', 'Tokens carried', 'Words it could read', 'Deposit'], b)), el('p', 'fine', 'Counted since the server last started. A caught router loses its deposit; in this demo Cedar then joins again with a new one.')]));
+    var words = list.reduce(function (a, r) { return a + r.record.words; }, 0);
+    list.forEach(function (r) { var x = r.record; b.appendChild(el('tr', '', [el('td', '', el('div', 'who', [av(r, true), el('div', '', [el('span', 'duo', [link('', '/model?r=' + r.id, r.name), r.cheats || r.real ? kind(r) : el('span', 'tag', 'honest')]), el('small', '', '→ ' + behind(r))])])), kv('Bills matched', el('span', x.matched ? 'up' : '', x.matched), 'num'), kv('Overcharges', el('span', x.lost ? 'down' : '', x.lost), 'num'), kv('Tokens carried', x.tokens.toLocaleString('en'), 'num')])); });
+    main.appendChild(el('div', 'wrap desk', [el('div', 'head', el('div', '', [el('h1', 'title', 'Routers'), el('p', '', 'Example companies for this demo. Each carries your chat to an AI company.')])), el('div', 'split', [el('div', 'half good', [el('b', 'num', words), el('span', '', 'words any router could read')]), el('div', 'half stake', [el('b', 'num', '$' + Number(info.deposit)), el('span', '', 'deposit each one loses if it overcharges')])]), el('div', 'card scroll', table('stack trio3', ['Router', 'Bills matched', 'Overcharges caught', 'Tokens carried'], b)), el('p', 'fine', 'Counted since the server last started. A caught router loses its deposit; in this demo Cedar then joins again with a new one.')]));
     main.lastChild.lastChild.style.marginTop = '14px';
   }
 
   // ---------------------------------------------------------------- activity: every chat with its receipt
-  var STATE = { paid: ['ok', 'check', 'Paid'], refunded: ['bad', 'coins', 'Refunded'], unbilled: ['', 'eyeoff', 'No receipt, not paid'], failed: ['', 'alert', 'Did not finish'] };
+  var STATE = { paid: ['ok', 'check', 'Paid'], refunded: ['ok', 'coins', 'Refunded'], unbilled: ['', 'eyeoff', 'No receipt, not paid'], failed: ['', 'alert', 'Did not finish'] };
   function stateTag(c) { var s = STATE[c.state] || ['sun', 'bill', 'Running']; return el('span', 'tag ' + s[0], [ic(s[1]), s[2]]); }
   function activity() {
     document.title = 'Activity - BlindRouter';
     var w = el('div', 'wrap desk'), sum = function (f) { return mine.reduce(function (a, c) { return a + (f(c) || 0); }, 0); }, box = function (s, b) { return el('div', 'card num', [el('small', '', s), el('b', '', b)]); };
     w.appendChild(el('div', 'head', el('div', '', [el('h1', 'title', 'Activity'), el('p', '', 'The bill of every chat, next to what its receipt shows.')]))); main.appendChild(w);
     if (!mine.length) { w.appendChild(el('div', 'card empty', [el('p', 'muted', 'Your first chat puts a receipt here.'), link('btn main', '/chat', 'Start a chat')])); return; }
-    w.appendChild(el('div', 'four', [box('Spent', usd(purse.spent)), box('Tokens used', sum(function (c) { return c.tokens; }).toLocaleString('en')), box('Overcharged bills caught', sum(function (c) { return c.state === 'refunded' ? 1 : 0; })), box('From routers that overcharged', usd(purse.refunded))]));
+    w.appendChild(el('div', 'four', [box('Overcharges caught', sum(function (c) { return c.state === 'refunded' ? 1 : 0; })), box('From routers that overcharged', usd(purse.refunded)), box('Spent', usd(purse.spent)), box('Tokens used', sum(function (c) { return c.tokens; }).toLocaleString('en'))]));
     var body = el('tbody');
     mine.slice().reverse().forEach(function (c) {
       var href = '/chat?id=' + c.id, r = route(c.route) || { id: c.route, name: c.name }, over = c.billed > c.tokens;
@@ -234,11 +234,11 @@
       }
       [el('h2', 'title', 'Add credits'), ways, sums, part, pay, oops, done, el('p', 'fine', way === 'card' ? 'The card fields are locked on purpose. Real cards are not accepted here.' : 'Never send real coins: this wallet exists only on our test chain.')].forEach(function (k, i) { if (i === 1) k.style.marginTop = '16px'; right.appendChild(k); }); paint();
     }
-    var KIND = { start: ['Welcome credit', 'up', '+'], topup: ['Credits added', 'up', '+'], chat: ['Chat', '', '−'], refund: ['Half the deposit, for overcharging you', 'up', '+'], cashout: ['Taken out to your test wallet', '', '−'], back: ['No bill came, held money released', '', ''] }, BY = { card: 'test card', usdc: 'test USDC', crypto: 'test ETH' };
+    var KIND = { start: ['Welcome credit', 'up', '+'], topup: ['Credits added', 'up', '+'], chat: ['Chat', '', '−'], refund: ['Paid you for overcharging', 'up', '+'], cashout: ['Taken out to your test wallet', '', '−'], back: ['No bill came, held money released', '', ''] }, BY = { card: 'test card', usdc: 'test USDC', crypto: 'test ETH' };
     function drawLog() {
       log.textContent = ''; if (!purse.log.length) return; var b = el('tbody');
       purse.log.slice().reverse().forEach(function (l) { var k = KIND[l.kind]; b.appendChild(el('tr', '', [kv('Time', clock(l.at), 'num'), el('td', '', [el('b', '', k[0]), el('span', 'muted', l.method ? ' with ' + BY[l.method] : l.route ? ' · ' + l.route : '')]), kv('Amount', el('span', k[1] + ' strong', k[2] + usd(l.amount)), 'r num')])); });
-      log.appendChild(el('div', 'head', el('h2', 'title', 'History'))); log.appendChild(el('div', 'card scroll', table('stack', ['Time', 'What', '>Amount'], b)));
+      log.appendChild(el('div', 'head', el('h2', 'title', 'History'))); log.appendChild(el('div', 'card scroll', table('stack hist', ['Time', 'What', '>Amount'], b)));
     }
     drawLeft(); drawRight(); drawLog();
   }
@@ -251,7 +251,7 @@
     main.appendChild(el('div', 'room', [past, el('div', 'talk', [log, foot]), side]));
     var only = query.get('id'), here = only ? mine.filter(function (c) { return c.id === only; }) : [];
     function drawPast() { past.textContent = ''; past.appendChild(link('btn line small', '/chat', [ic('plus'), 'New chat'])); if (mine.length) past.appendChild(el('h3', '', 'Your chats')); mine.slice(-30).reverse().forEach(function (c) { past.appendChild(link(c.id === shown ? 'on' : '', '/chat?id=' + c.id, [av({ id: c.route, name: c.name }), el('span', '', c.text)])); }); }
-    function empty() { var ideas = el('div', 'ideas'); IDEAS.forEach(function (i) { ideas.appendChild(button('', i, function () { box.ta.value = i; box.ta.focus(); })); }); log.appendChild(el('div', 'empty', [el('h1', 'h', 'Try one of these'), ideas])); }
+    function empty() { var ideas = el('div', 'ideas'); IDEAS.forEach(function (i) { ideas.appendChild(button('', i, function () { box.ta.value = i; box.ta.focus(); })); }); log.appendChild(el('div', 'empty', [el('h1', 'h', 'Ask, then see what the router saw'), ideas])); }
     function ask(t, r, ta) {
       oops.textContent = ''; box.go.disabled = true;
       web('POST', '/api/chat', { route: r, text: t }).then(function (x) {
@@ -337,7 +337,7 @@
 
   (function start() {
     Promise.all([web('GET', '/api/routes'), web('GET', '/api/account')]).then(function (x) {
-      info = x[0]; purse = x[1]; showPurse(); if (!route(chosen)) chosen = (info.routes.filter(function (r) { return r.real; })[0] || info.routes[0]).id;
+      info = x[0]; purse = x[1]; showPurse(); if (page === 'model' && chosen && !route(chosen)) page = 'lost'; if (!route(chosen)) chosen = (info.routes.filter(function (r) { return r.real; })[0] || info.routes[0]).id;
       if (!purse.key) save('blindrouter.key', null);
       main.textContent = ''; ({ home: home, models: models, model: oneModel, routers: routers, chat: chat, activity: activity, credits: credits, how: how, lost: lost })[page]();
     }).catch(function (e) { if (info) throw e; main.textContent = ''; main.appendChild(el('div', 'wrap', el('div', 'empty', el('p', 'muted', 'The server is starting. One moment.')))); setTimeout(start, 1500); });

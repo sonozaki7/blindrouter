@@ -46,6 +46,8 @@ Nothing in this is hidden. Knowing the design does not help a cheater.
 
 Keys on the big screen: **Space** next step, **P** six pretend phones, **R** start again (twice in the middle of a round), **T** "under the hood".
 
+Trying it alone? Pretend phones never vote. In the Court step, open `http://127.0.0.1:41160/p?as=Ann` and tap *Overcharged*, or the cheater keeps its deposit.
+
 The website is at `http://127.0.0.1:41160/home`. No account, no real money.
 
 Needs Node 22, `anvil` (the local test chain from [Foundry](https://getfoundry.sh)), `openssl`, and the zkTLS program built in `zktls/` (see `zktls/README.md`). In a fresh copy run `npm install` once. Without the zkTLS program, or with `ZKTLS=0`, chats are still answered and still unreadable for the router, but there are no receipts, so nobody can bill.

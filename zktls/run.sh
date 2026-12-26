@@ -12,8 +12,8 @@ for p in $CPORT $NPORT; do nc -z 127.0.0.1 $p 2>/dev/null && { echo "port $p is 
 OUT=out
 
 if [ ! -x "$BIN" ] || [ trip-zktls/src/main.rs -nt "$BIN" ]; then
-  command -v cargo >/dev/null || { echo "Rust is missing. See README.md, 'Build from nothing'."; exit 2; }
-  [ -d tlsn-src ] || { echo "tlsn-src is missing. See README.md, 'Build from nothing'."; exit 2; }
+  command -v cargo >/dev/null || { echo "Rust is missing. See zktls/README.md, 'Build from nothing'."; exit 2; }
+  [ -d tlsn-src ] || { echo "tlsn-src is missing. See zktls/README.md, 'Build from nothing'."; exit 2; }
   echo "building (first time: about 5 minutes)..."
   (cd trip-zktls && CARGO_TARGET_DIR=../tlsn-src/target nice cargo build --release --locked 2>&1 | tail -2) || exit 2
 fi
