@@ -25,13 +25,13 @@ GPU proving, the fast assembly runner, and SNARK wrap are Linux only. [3][4] Lin
 
 **2. GPU proving.** Yes, Linux + CUDA. Official minimum card memory: **not found**. [3] Third-party: 24 GB called a floor or too small; one run filled 32 GB. One RTX 5090 **meets the stricter published floor**, not an official guarantee. [8][9][10] Hash example, 6,917 steps: **3.3 s GPU**, **430 s Linux CPU**, **667 s Mac CPU**. [11] One 5090: Ethereum-block median **9.00 s** (v1.4.0-alpha). Official GPU steps/s: **not found**. [12]
 
-**3. Neural nets in ZisK.** Official MLP: **101,770** parameters, **719,157** steps; CPU prove **226 s** on 128 cores; check **2.7 ms**. GPU prove time: **not found**. [13] llama2 TinyStories and Qwen3-4B: emulator only; proving times **not found**. [14][15] Community GPT-2 small: one position **197–271 s** on one 5090, custom fork. [16] `dot_f8` / `dot_bf16` cannot be proved yet. [13][17]
+**3. Neural nets in ZisK.** Official MLP: **101,770** parameters, **719,157** steps; CPU prove **226 s** on 128 cores; check **2.7 ms**. GPU prove time: **not found**. [13] llama2 TinyStories and Qwen3-4B: emulator only; proving times **not found**. [14][15] `dot_f8` / `dot_bf16` cannot be proved yet. [13][17]
 
 **4. One forward pass. Estimates.** Official MLP: ~**7.1 steps per multiply-add**. [13]
 
 - **(a) ~10k params:** `10,000 × 7.1 ≈ 71,000` steps. GPU: **estimate 5–30 s** after setup.
 - **(b) ~1M params:** `1,000,000 × 7.1 ≈ 7.1 million` steps. GPU: **estimate 10–60 s**. A 1 M transformer is slower (**estimate** ~13 M steps if llama2’s 204 M steps/token scales).
-- **(c) GPT-2 small:** community **~95–303 million steps**, **197–271 s**/position on one 5090. [16] Stock ZisK: **not found**.
+- **(c) GPT-2 small:** stock ZisK: **not found**.
 
 **5. The proof.** Formats: STARK, Minimal STARK, pilfflonk SNARK. [18] v1.4.0 compressed STARK: **under 256 KB**. v1.5.0 STARK size: **not found**. On-chain blob: **7,360 bytes**. [19][20] `cargo-zisk verify`: **3–5 ms** in docs; MLP **2.7 ms**. STARK check works on a laptop CPU, including macOS. [11][13][21] SNARK wrap: extra 3.03 GB key, Linux, **>60 GB** CPU RAM or a GPU. Ethereum needs EIP-2537. Gas: **not found**. [4][18][20]
 
@@ -74,7 +74,7 @@ Official GPU memory minimum; MLP GPU prove time; v1.5.0 STARK size and gas; firs
 13. https://github.com/0xPolygonHermez/zisk/blob/main/examples/mlp/README.md — 26 Nov 2026
 14. https://github.com/0xPolygonHermez/zisk/blob/main/examples/llama2/README.md — fetched 26 Dec 2026
 15. https://github.com/0xPolygonHermez/zisk/blob/main/examples/qwen3-4b/README.md — fetched 26 Dec 2026
-16. https://github.com/amiabix/gpt2-ZisK — fetched 26 Dec 2026
+16. (removed, not used)
 17. https://github.com/0xPolygonHermez/zisk/blob/main/precompiles/dot_bf16/README.md — fetched 26 Dec 2026
 18. https://0xpolygonhermez.github.io/zisk-docs/developer/proving-programs/choosing-a-proof-format — fetched 26 Dec 2026
 19. https://github.com/0xPolygonHermez/zisk/releases/tag/v1.4.0-alpha — 29 Oct 2026
