@@ -12,13 +12,13 @@ interface IDisputeTemplateRegistry {
     function setDisputeTemplate(string memory _templateTag, string memory _templateData, string memory _templateDataMappings) external returns (uint256 templateId);
 }
 
-/// TripCourt: the court of one Trip contract, with two looks.
+/// TripCourt: the court of one main contract (Meter.sol, called `trip` in the code), with two looks.
 ///   First look:  the room's vote. It is only written down here; it moves no money yet.
 ///   Second look: within the appeal time, anyone who pays the jury fee takes the case to Kleros (an online jury).
-///                Kleros' own court program then calls rule() here, and this contract tells Trip to pay or not.
+///                Kleros' own court program then calls rule() here, and this contract tells the main contract to pay or not.
 /// If nobody appeals in time, anyone may press execute() and the room's answer is carried out.
 /// Once a case is appealed, nobody but the Kleros court program can decide it: not the room, not the server, not us.
-/// Answers everywhere: 1 = the promise was broken (the deposit is paid out), 2 = not proven (the deposit stays).
+/// Answers everywhere: 1 = overcharged (the deposit is paid out), 2 = billed right (the deposit stays).
 contract TripCourt {
     IArbitratorV2 public immutable kleros;                 // the Kleros court program (KlerosCore)
     IDisputeTemplateRegistry public immutable templates;   // where the question text is stored for the Kleros court website
@@ -32,13 +32,13 @@ contract TripCourt {
         uint64 roomAt;
         bool appealed;
         bool done;
-        uint8 finalRuling;     // what Trip was told: 1 or 2
+        uint8 finalRuling;     // what the main contract was told: 1 or 2
         uint8 klerosRuling;    // what Kleros said: 0 = it refused to decide, 1, 2
         uint256 klerosId;      // the Kleros case number
         address appellant;     // who paid for the second look
     }
-    mapping(uint8 => Case) public cases;                   // key: the company's number in Trip
-    mapping(uint256 => uint8) private companyOf;           // Kleros case number => company
+    mapping(uint8 => Case) public cases;                   // key: the router's number in the main contract (`company` in the code)
+    mapping(uint256 => uint8) private companyOf;           // Kleros case number => router
 
     // The two events below are the standard ones the Kleros court website listens for.
     event DisputeRequest(address indexed _arbitrator, uint256 indexed _arbitratorDisputeID, uint256 _externalDisputeID, uint256 _templateId, string _templateUri);
@@ -52,7 +52,7 @@ contract TripCourt {
         room = room_; appealSeconds = appealSeconds_; maker = msg.sender;
     }
 
-    /// Set once, right after Trip is made with this contract as its court.
+    /// Set once, right after the main contract is made with this contract as its court.
     function bind(address trip_) external {
         require(msg.sender == maker && address(trip) == address(0), "bound already");
         trip = ITrip(trip_);

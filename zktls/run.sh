@@ -1,13 +1,14 @@
 #!/bin/bash
 # zkTLS receipts: make one real TLSNotary proof and check it. About 10 seconds once built.
 #   ./run.sh          make a proof, check it, try 5 ways to cheat, then the same with the bill ("usage") shown
-# Everything runs on this laptop (127.0.0.1, ports 41150 and 41151). Nothing leaves it.
+# Everything runs on this laptop (127.0.0.1, ports 41250 and 41251). Nothing leaves it.
 set -u
 cd "$(dirname "$0")"
 export PATH="$HOME/.cargo/bin:$PATH"
 BIN=tlsn-src/target/release/trip-zktls
 HOST=cedar-ai.test          # the pretend AI company's name (".test" can never be a real site)
-CPORT=41150; NPORT=41151
+CPORT=41250; NPORT=41251
+for p in $CPORT $NPORT; do nc -z 127.0.0.1 $p 2>/dev/null && { echo "port $p is taken: stop what uses it first"; exit 2; }; done
 OUT=out
 
 if [ ! -x "$BIN" ] || [ trip-zktls/src/main.rs -nt "$BIN" ]; then

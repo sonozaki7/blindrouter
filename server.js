@@ -334,7 +334,7 @@ function publish() {
   if (!room || !S) return;
   const all = [...S.chats.values()], caught = objectedOf(S.cheat).length > 0, held = all.filter(c => c.tabTx && !['paid', 'refunded', 'lost'].includes(c.state));
   room.state.trip = {
-    name: NAME, show: S.n, step: S.step, ready: S.ready, billing: S.billing, promise: PROMISE, defence: DEFENCE, bond: ethers.formatEther(BOND), hold: ethers.formatEther(HOLD), price: ethers.formatEther(PRICE),
+    name: NAME, open: !!process.env.PUBLIC_URL || undefined, show: S.n, step: S.step, ready: S.ready, billing: S.billing, promise: PROMISE, defence: DEFENCE, bond: ethers.formatEther(BOND), hold: ethers.formatEther(HOLD), price: ethers.formatEther(PRICE),
     providers: PROVIDERS.map(p => {
       const cs = chatsOf(p.id), billed = cs.filter(c => c.billed);
       return { id: p.id, name: p.name, host: p.ai.host, real: p.real || undefined, chats: cs.length, billed: billed.length, objected: cs.filter(c => c.objected).length,
@@ -364,14 +364,16 @@ function publish() {
 }
 function tell(chat) { if (chat.person) room.tell(chat.person); }
 
+const REAL_MAX = Number(process.env.REAL_MAX || 150); let realUsed = 0;         // how many chats may go to the real AI from one start to the next. Each is at most 160 letters in and 90 tokens out
 // ---- one question: hold the money, send the chat, keep the receipt
 async function ask(who, text, pid) {
   if (S.step !== 'ask' || !S.ready || S.chats.has(who.id)) return;
   const n = S.n, bot = !who.person;
   text = Array.from(clean(text)).slice(0, 160).join('') || 'Hello?';      // by whole letters, so an emoji is never cut in half
-  const open = PROVIDERS.filter(p => !(bot && p.real)).map(p => p.id);          // a pretend phone never costs real money
+  const open = PROVIDERS.filter(p => !(p.real && (bot || realUsed >= REAL_MAX))).map(p => p.id);   // a pretend phone never costs real money, and the real AI has a fixed number of chats
   if (!open.includes(pid)) pid = open.sort((a, b) => chatsOf(a).length - chatsOf(b).length)[0];
   const label = newLabel(), p = PROVIDERS[pid - 1];
+  if (p.real && ++realUsed === REAL_MAX) console.error('The real AI has had its ' + REAL_MAX + ' chats (REAL_MAX). New chats go to the routers with a pretend AI company.');
   const chat = { id: who.id, name: isRude(who.name) ? 'Guest' : who.name, person: who.person || null, bot, pid, text, state: 'sending', label, key: ethers.id(label),   // key: how the chain names this chat, the fingerprint of the label
                  payTo: ethers.getAddress('0x' + crypto.randomBytes(20).toString('hex')) };   // a fresh address for every chat, so the chain does not link two chats of one person
   S.chats.set(who.id, chat); publish(); tell(chat);

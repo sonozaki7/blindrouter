@@ -22,6 +22,7 @@ together() { wait; }
 run "whole shows with pretend phones that try to cheat"                node test.js
 run "the contract refuses every wrong or out-of-order call"            node meter-test.js
 run "an outside auditor rebuilds the case from the chain alone"        node audit-test.js
+run "a visitor from a public web address can only join and ask"       node public-test.js
 run "one receipt made and checked, forgeries refused (zkTLS)"          ./zktls/run.sh
 together
 [ -f ../B07/gallery.js ] && run "a real browser presses every button of the show"   node ../B07/gallery.js check TRIP --walk-only

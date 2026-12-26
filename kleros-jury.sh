@@ -1,15 +1,15 @@
 #!/bin/bash
 # kleros-jury.sh: the REAL jury route for one Trip appeal, on the LOCAL copy of the test network only.
-# Used by:  JURY=real node kleros-play.mjs     (not meant to be started by hand)
+# Used by:  node kleros-play.mjs     (by hand: only while WATCH=1 node kleros-play.mjs runs, its chain is on port 41181)
 #   kleros-jury.sh <case number> <answer 1 or 2>
 # A juror stakes PNK (Kleros' juror token), the real court program draws it at random, it votes for the answer,
 # the local clock is moved past the appeal time, and the court's own ruling is carried out: the Kleros court program
-# calls Trip's court contract (chain/src/TripCourt.sol), which makes Trip pay the deposit out or leave it.
+# calls Trip's court contract (chain/src/TripCourt.sol), which makes the main contract (chain/src/Meter.sol) pay the deposit out or leave it.
 # The steps and the local-only shortcuts (each marked LOCAL) are copied from ../BRAKE/kleros-jury.sh and ../B05/real-jury.sh, which explain them.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.foundry/bin:$PATH"
-R="${KLEROS_RPC:-http://127.0.0.1:41171}"
+R="${KLEROS_RPC:-http://127.0.0.1:41181}"
 ID="${1:?case number}"; ANSWER="${2:?answer 1 or 2}"
 CORE=0xE8442307d36e9bf6aB27F1A009F95CE8E11C3479      # the court
 SM=0xbAA5068F0bD1417046250A3eDe2B1F27e31383BD        # sortition module: draws jurors
@@ -63,7 +63,7 @@ TIMES=($(cast call "$CORE" "getTimesPerPeriod(uint96)(uint256[4])" "$COURT" -r $
 HIDDEN=$(cast call "$CORE" "courts(uint256)(uint96,bool,uint256,uint256,uint256,uint256,bool)" "$COURT" -r $R | sed -n 2p)   # true = secret votes
 warp $((TIMES[0] + 1))                                              # LOCAL: the evidence time passes
 tx --from "$ASKER" "$CORE" "passPeriod(uint256)" "$ID" >/dev/null   # evidence -> commit (secret votes) or vote
-SALT=777; REASON="Read the promise, the two facts and what the company says."
+SALT=777; REASON="Read the promise, the bills, what the receipts show and what the router says."
 if [ "$HIDDEN" = true ]; then
   SEAL=$(cast call "$DK" "hashVote(uint256,uint256,string)(bytes32)" "$ANSWER" "$SALT" "$REASON" -r $R)
   vote_as "$DK" "castCommit(uint256,uint256[],bytes32)" "$ID" "[0]" "$SEAL"

@@ -45,7 +45,7 @@ Needs Node 22, `anvil` (the local test chain from Foundry), `openssl`, and the z
 
 Real DeepSeek behind Alder: `REAL=Alder DEEPSEEK_API_KEY=... node server.js`. The key goes only to the program that opens the connection. It is never written to a file or a log, and it is blacked out in the receipt. Pretend phones never use the real AI. If the first test chat fails, that router falls back to its stand-in and says so.
 
-Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote closes by itself), `OBJECT_SECONDS=3` (time to object), `COURT=./kleros-court.mjs` (appeal to Kleros, see `KLEROS.md`). The server uses its port and the eleven after it: +1 chain, +2 to +4 the routers, +6 to +8 the stand-in AI companies, +9 to +11 the routers' notaries (the programs that hold the router's half of the key).
+Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote closes by itself), `OBJECT_SECONDS=3` (time to object), `REAL_MAX=150` (most chats to the real AI per start), `MAX_PEOPLE=1000`, `COURT=./kleros-court.mjs` (appeal to Kleros, see `KLEROS.md`). The server uses its port and the eleven after it: +1 chain, +2 to +4 the routers, +6 to +8 the stand-in AI companies, +9 to +11 the routers' notaries (the programs that hold the router's half of the key).
 
 ## The show (about a minute)
 
@@ -74,6 +74,7 @@ Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote clos
     node meter-test.js     # the contract refuses every wrong or out-of-order call
     node audit-test.js     # an outside auditor rebuilds the case from the chain alone, and catches lies
     ./zktls/run.sh         # one receipt made and checked, and forgeries refused
+    node public-test.js    # what a visitor could do if the show had a public web address
     node fullroom.js       # 150 phones at once
     node kleros-play.mjs   # the appeal to Kleros on a local copy of its test network
 
@@ -86,9 +87,10 @@ While a show is running, `node audit.js` checks it from outside: every pledge, r
 - **The account key.** This version cannot let the router add its own account key to a connection it cannot write in, so your app holds a key for the AI company. In the real thing the router would give each person a key with a spending limit.
 - **The chain is public:** who paid which router how much. In the real thing, anonymous credits would hide that.
 - **The contract cannot read a receipt.** Only the receipt's fingerprint is on the chain. That is why there is a jury, and an auditor anybody can run.
+- **It is heavy.** One chat moves about 55 MB between your app and the router, because the key is held together. Fine for a few important chats, not for every message.
 - A silent court favours the router. The full list is in `THREAT-MODEL.md`.
 - No real phone and no real projector has been tried yet.
 
 ## What existed before 26 December
 
-Copied from our own kits of 25 December: `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js` (the QR room and the vote), `rude.js` (a filter for rude names), `kleros-kit.ts` (reading the Kleros court). Made by others: TLSNotary, Kleros' contracts, Foundry, ethers. Everything else was written on 26 December, with AI coding agents.
+Copied from our own kits of 25 December: `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js` (the QR room and the vote), `rude.js` (a filter for rude names), `kleros-kit.mts` (reading the Kleros court). Made by others: TLSNotary, Kleros' contracts, Foundry, ethers. Everything else was written on 26 December, with AI coding agents.

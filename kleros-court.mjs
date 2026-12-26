@@ -7,14 +7,14 @@
 //     It needs the internet once, to copy. Nothing is ever sent to a real network.
 //   - Trip's court is no longer the server's account but the small program chain/src/TripCourt.sol.
 //     The room still votes first. Its answer is only written down. The losing side appeals, the case goes to the
-//     real Kleros court program, and when Kleros rules, the Kleros program itself calls TripCourt, which makes Trip
-//     pay or not. The server carries no ruling: it could not, the contract would refuse it.
+//     real Kleros court program, and when Kleros rules, the Kleros program itself calls TripCourt, which makes the main
+//     contract (chain/src/Meter.sol) pay or not. The server carries no ruling: it could not, the contract would refuse it.
 //
-// Built on the fleet's Kleros kit, ../B05/kleros.ts. Local only: it refuses every chain that is not an `anvil`
+// Built on our small Kleros kit, kleros-kit.mts. Local only: it refuses every chain that is not an `anvil`
 // copy on 127.0.0.1. No keys: anvil's test accounts sign.
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { ARBITRUM_SEPOLIA as NET, SEL, encode, makeCourt } from '../B05/kleros.ts';
+import { ARBITRUM_SEPOLIA as NET, SEL, encode, makeCourt } from './kleros-kit.mts';
 
 const { ethers } = createRequire(import.meta.url)('ethers');
 const ART = JSON.parse(readFileSync(new URL('./chain/TripCourt.json', import.meta.url), 'utf8'));
@@ -22,9 +22,14 @@ const C = new ethers.Interface(ART.abi);
 
 export const name = 'kleros-court.mjs';
 export const FORK_URL = process.env.FORK_URL || 'https://sepolia-rollup.arbitrum.io/rpc';   // the public test network, no key, read only
-export const COURT_ID = Number(process.env.KLEROS_COURT || 6);                              // court 6: the one ../B05/TOMORROW.md recommends
+export const COURT_ID = Number(process.env.KLEROS_COURT || 6);                              // court 6
 export const APPEAL_SECONDS = Math.max(1, Number(process.env.APPEAL_SECONDS || 600));       // how long the room's answer can be appealed
-export const anvilArgs = ['--fork-url', FORK_URL];
+// KLEROS_COPY=<file>: play WITHOUT internet. The first run (file not there yet) copies from the test network as always and saves what it
+// read into that file when the local chain stops. Every later run loads the file and needs no network at all. The saved copy holds only
+// what that first run looked at, so make it with a whole play (KLEROS_COPY=kleros-copy.json node kleros-play.mjs), and make it again if the play changes.
+const COPY = process.env.KLEROS_COPY || '';
+export const OFFLINE = !!COPY && existsSync(COPY);
+export const anvilArgs = OFFLINE ? ['--load-state', COPY, '--chain-id', '421614'] : ['--fork-url', FORK_URL].concat(COPY ? ['--dump-state', COPY] : []);
 export { NET };
 
 // The Kleros court website blanks text that holds {{ or }}.
@@ -47,6 +52,10 @@ export function make({ rpc, rpcUrl, onChain }) {
       if (!/^anvil/i.test(client)) throw new Error('kleros-court: ' + rpcUrl + ' is not a local anvil chain (it says "' + client + '")');
       const chain = Number(BigInt(await rpc('eth_chainId')));
       if (chain !== NET.chainId) throw new Error('kleros-court: the chain on ' + rpcUrl + ' is not a copy of the Kleros test network (chain ' + chain + ', expected ' + NET.chainId + '). Stop it and start again.');
+      if (OFFLINE) {   // a saved copy remembers the moved clock of the run that made it; a chain started from it begins at the laptop's time again. Move it past the copy's last block, or the court's own time sums fail.
+        const last = Number(BigInt((await rpc('eth_getBlockByNumber', ['latest', false])).timestamp)), ahead = last - Math.floor(Date.now() / 1000);
+        if (ahead >= 0) { await rpc('evm_increaseTime', [ahead + 60]); await rpc('evm_mine', []); }
+      }
       if ((await rpc('eth_getCode', [NET.core, 'latest'])).length < 10) throw new Error('kleros-court: the Kleros court program is missing on this copy');
     },
 
@@ -65,7 +74,7 @@ export function make({ rpc, rpcUrl, onChain }) {
     // Second look: `from` pays the jury fee and the case is opened on the Kleros court program. Returns the Kleros case number.
     async appeal(from, company, question, options, evidence) {
       question = plain(question); evidence = plain(evidence); options = options.map(plain);
-      // Same fields, in the same order, as ../B05/kleros.ts and Kleros' own helper write.
+      // Same fields, in the same order, as kleros-kit.mts and Kleros' own helper write.
       const template = JSON.stringify({
         title: question.length > 90 ? question.slice(0, 87) + '...' : question, description: evidence, question,
         answers: options.map((title, i) => ({ id: '0x0' + (i + 1), title, description: 'Choose this if you find: ' + title })),

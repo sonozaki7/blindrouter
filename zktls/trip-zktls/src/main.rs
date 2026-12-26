@@ -470,7 +470,11 @@ async fn notary(listen: &str, ca: &PathBuf, pubkey_out: &PathBuf) -> Result<()> 
     std::fs::write(pubkey_out, &pubkey)?;
     println!("notary: listening on {listen}, public key {pubkey}");
     loop {
-        let (socket, _) = listener.accept().await?;
+        // One bad knock (a connection that broke while it was being accepted) must not stop the notary for everybody else.
+        let socket = match listener.accept().await {
+            Ok((socket, _)) => socket,
+            Err(e) => { eprintln!("notary: one connection could not be accepted: {e}"); tokio::time::sleep(std::time::Duration::from_millis(50)).await; continue; }
+        };
         let ca = ca.clone();
         tokio::spawn(async move {
             match notarize(socket, &ca, key).await {

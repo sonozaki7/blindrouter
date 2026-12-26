@@ -41,7 +41,16 @@ Written for a judge who wants to break it.
 - **The contract cannot check a receipt.** It stores the fingerprint. A jury or an auditor looks at the file.
 - **The court.** On stage the server carries the room's vote. With Kleros, only the Kleros court program can decide after an appeal. A court that never answers favours the router: after four weeks the case closes as "billed right".
 - **Objections close when a case opens.** A cheating router could let one pretend person object, open the case at once, and get half its deposit back through that person. Real people then get their held money back, but no share. In the show the app objects for everybody before the case. Possible fix: allow objections during a case too.
+- **The program between the contract and Kleros (`TripCourt.sol`)** is made for one case per router. A second case against the same router cannot be appealed. If a case lapses while Kleros is still judging, the Kleros answer comes too late. Anyone may start the appeal and choose its jury settings. Fine for one staged case, not for real use.
 - **The contract** was written and tested by AI models. No human expert reviewed it. Use no real money.
+
+## What it costs in data and size
+
+Measured on 26 December on this laptop: one chat moves about **55 MB** from the app to the router (57 MB with 3,000 letters) and under 1 MB back. That is the price of holding the key together; the web connection itself is 2 to 5 kB. The work takes 0.3 to 0.6 seconds when nothing else runs. Over a home line with 20 Mbit/s upload the same chat would take over 20 seconds, so today this fits a few important chats, not every message. One chat can be at most 4 kB out and 8 kB back in this build.
+
+## A public web address (tested here, not switched on)
+
+`node public-test.js` sends the show the kind of requests a tunnel would. A visitor can join, ask and vote. A visitor cannot press the host buttons, read another chat, fetch other files or reach the test chain. Limits: one chat per phone and show, 160 letters, `MAX_PEOPLE` people (1000 if not set), and `REAL_MAX` chats to the real AI from one start to the next (150 if not set); after that new chats go to the pretend AI. **Not limited:** one visitor can open many pages and count as many people. On a public address this laptop plays the app, so it can read the chats; the phone page says so.
 
 ## If something fails
 

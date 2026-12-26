@@ -1,6 +1,6 @@
 # Trip, design C ("pay on receipt"): the specification all builders work from   (owner's decision, 26 Dec 2026, 19:00)
 
-Folder: /Users/so/.t3/scratch/2026-12-24-https-luma-com-oidh4wlb-think-cf9d2a98/fleet/TRIP   (not a git repository; never edit old-ui/)
+Folder: this folder   (not a git repository; never edit old-ui/)
 
 ## The decision
 

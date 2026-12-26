@@ -174,7 +174,7 @@ const later = async s => { await rpc('evm_increaseTime', [s]); await rpc('evm_mi
   lies.push([other(k => { k.hold = '0.01'; }), 'another sum held for a chat', 1, /the show says 0\.01 test ETH is held/]);
   lies.push([other(k => { k.routers.splice(1, 1); }), 'the cheating router left out of the list', 2 + of(2), /router 2 has a deposit on the chain, but the show does not name it/]);
   lies.push([other((k, f) => { f[x0.file] = f[x1.file]; }), 'the receipt of another router\'s chat', 2, /not the file the bill was made with/, /the zkTLS checker refuses its receipt: signed by an unknown notary/]);
-  lies.push([other((k, f) => { f[x0.file] = f[xs.file]; }), 'the receipt of another chat of the same router', 2, /not the file the bill was made with/, /the zkTLS checker refuses its receipt: the body does not show exactly this link/]);
+  lies.push([other((k, f) => { f[x0.file] = f[xs.file]; }), 'the receipt of another chat of the same router', 2, /not the file the bill was made with/, /the zkTLS checker refuses its receipt: the body does not show exactly this label/]);
   for (const [where, spot] of [['in the first byte', () => 0], ['in the middle', l => l >> 1], ['near the end', l => l - 40]])
     lies.push([other((k, f) => { const b = Buffer.from(f[x0.file]); b[spot(b.length)] ^= 1; f[x0.file] = b; }), 'one bit of a receipt flipped ' + where, 2, /not the file the bill was made with/, /the zkTLS checker refuses its receipt/]);
   lies.push([other((k, f) => { delete f[x0.file]; }), 'a receipt file that is not there', 1, /its receipt cannot be downloaded/]);

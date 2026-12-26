@@ -78,7 +78,7 @@ function startRoom(opts = {}) {
   let publicUrl = String(opts.publicUrl || process.env.PUBLIC_URL || '').replace(/\/+$/, ''); // e.g. the tunnel address
   const publicDir = opts.publicDir || path.join(__dirname, 'public');
   const app = opts.app || {};
-  const maxPeople = opts.maxPeople || 1000;
+  const maxPeople = opts.maxPeople || Number(process.env.MAX_PEOPLE) || 1000;
   const forgetAfterMs = opts.forgetAfterMs || 60 * 60 * 1000;
   const batchMs = opts.batchMs || 80;
   const sweepMs = Number(opts.sweepMs || process.env.ROOMKIT_SWEEP_MS || 5000);   // how often the heartbeat goes out
@@ -89,7 +89,7 @@ function startRoom(opts = {}) {
   const liveOff = opts.live === false || process.argv.includes('--slow') || process.env.ROOMKIT_LIVE === 'off';
   const pollMs = Number(opts.pollMs || process.env.ROOMKIT_POLL_MS || 2000);
   // Host code: lets a screen that is NOT on this laptop run host actions (open http://.../?host=CODE).
-  const hostCode = String(opts.hostCode || process.env.HOST_CODE || crypto.randomBytes(3).toString('hex'));
+  const hostCode = String(opts.hostCode || process.env.HOST_CODE || crypto.randomBytes(8).toString('hex'));
 
   const people = new Map(); // id -> person
   const conns = new Set(); // open live links
@@ -337,7 +337,7 @@ function startRoom(opts = {}) {
       if (p === '/' || p === '/screen') return sendFile(res, 'screen.html');
       if (p === '/p' || p === '/phone' || p === '/join') return sendFile(res, 'phone.html');
       if (p === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
-      if (p === '/api/info') return sendJson(res, info());
+      if (p === '/api/info') { const i = info(); if (!local) { delete i.addresses; delete i.rssMb; } return sendJson(res, i); }   // a visitor need not know this laptop's other addresses
       if (p === '/room-config.js') { // tells the page whether it may open a live link
         res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-store' });
         return res.end('window.ROOMKIT=' + JSON.stringify({ live: !liveOff || local, pollMs }) + ';');

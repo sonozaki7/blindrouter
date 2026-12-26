@@ -4,7 +4,7 @@
 
 **The main point:** the room votes first. The losing side can appeal to Kleros, and then **the Kleros court program itself tells our contract what to do with the money**. Our server does not carry that ruling and could not: the contract refuses it.
 
-Checked on a local copy of the Kleros test network. Nothing was ever sent to a real network.
+Checked on a local copy of the Kleros test network. The show and the play never send anything to a real network.
 
 ## Words
 
@@ -26,7 +26,7 @@ Checked on a local copy of the Kleros test network. Nothing was ever sent to a r
 
     COURT=./kleros-court.mjs node server.js     # the same show on the normal address 41160, without the helper that plays the jury
 
-It needs the internet once per run, to copy the test network (read only, no account).
+It needs the internet once per run, to copy the test network (read only, no account). See "Without internet" below.
 
 ## How it works
 
@@ -58,9 +58,17 @@ With `JURY=standin` and with `RULING=0` we also act as the Kleros court program'
 
 **On stage:** the room's vote is the show. Do not call it "Kleros". If asked, run `WATCH=1 node kleros-play.mjs` and say: "This is the real Kleros court code on a local copy. The juror is our test account, and we moved the clock past the 12 hours."
 
-## The real Kleros test court: not done
+## The real Kleros test court (public test network)
 
-`kleros-testnet.sh` is prepared for one sample case on the public test network. It needs a new test wallet, which only the owner may create, and a ruling there takes about 12 hours 40 minutes, so it cannot finish before the demo. It has not been run.
+`kleros-testnet.sh` opens one real sample case there: juror, open, draw, vote, finish. All steps were rehearsed on local copies, for both answers. Whether the public case was opened, and how it ended, is written in `BUILD-STATUS.md`. The router, its AI company and the overcharged bill in it are staged by us, and the juror is our own account.
+
+The receipt behind that case is in `kleros-real-evidence/`, with the command to check it.
+
+## Without internet
+
+    KLEROS_COPY=kleros-copy.json node kleros-play.mjs     # plays from a saved copy of the test network, about 20 seconds
+
+A fallback for a place without internet. One of five runs failed while the laptop was very busy, so it is not part of `check-all.sh`.
 
 ## Not checked
 
