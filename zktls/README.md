@@ -35,7 +35,6 @@ Everything else is blacked out: the chat, the answer, and the value of the accou
 
 About 0.3 s for a chat with a stand-in AI company. About 1 s for a real chat with DeepSeek. Receipts are 3 to 7 kB. Only TLS 1.2 was tried.
 
-`real-try.sh` makes one real chat with DeepSeek without the show. It costs a small fraction of a cent. The account key comes from the password vault as an environment variable and is never printed.
 
 ## Build from nothing
 

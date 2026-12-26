@@ -20,3 +20,5 @@ THREADS.md
 threads/
 HANDOFF-*.md
 photos.html
+# written while the case on the public Kleros test court is running
+*.state
