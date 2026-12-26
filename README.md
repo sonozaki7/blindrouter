@@ -6,12 +6,16 @@
 
 *One show in 24 seconds (still parts cut out, scripted AI answers): people ask, the routers read 0 words, Cedar bills ten times too much, the phones object, the room rules, the money comes back.*
 
-| | |
-|---|---|
-| <img src="stage-shots/final/phone-1-answer.png" width="250" alt="Phone: a real answer, and the note that Alder cannot read this chat"> | <img src="stage-shots/final/2-bills.png" width="620" alt="Big screen: Cedar billed more than its receipts show"> |
-| **1. Ask.** A real DeepSeek answer. The router in between saw scrambled bytes. | **2. Bills.** Cedar asks for ten times what its own receipts show. |
-| <img src="stage-shots/final/phone-2-objection.png" width="250" alt="Phone: Cedar billed more than its receipt says, the app objected"> | <img src="stage-shots/final/4-ruled.png" width="620" alt="Big screen: Cedar pays back the people it overcharged"> |
-| **3. Objection.** Your app compares bill and receipt by itself. | **4. Ruling.** Half of Cedar's deposit goes to the people, half is burned. |
+<table>
+<tr>
+<td width="50%"><img src="stage-shots/final/2-bills.png" alt="Big screen: Cedar billed more than its receipts show"><br><b>Bills.</b> Cedar asks for ten times what its own receipts show.</td>
+<td width="50%"><img src="stage-shots/final/4-ruled.png" alt="Big screen: Cedar pays back the people it overcharged"><br><b>Ruling.</b> Half of Cedar's deposit goes to the people, half is burned.</td>
+</tr>
+<tr>
+<td align="center"><img src="stage-shots/final/phone-1-answer.png" width="230" alt="Phone: a real answer, and the note that Alder cannot read this chat"><br><b>Ask.</b> A real DeepSeek answer. The router in between saw scrambled bytes.</td>
+<td align="center"><img src="stage-shots/final/phone-2-objection.png" width="230" alt="Phone: Cedar billed more than its receipt says, the app objected"><br><b>Objection.</b> Your app compares bill and receipt by itself.</td>
+</tr>
+</table>
 
 ## How it works
 
