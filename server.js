@@ -426,7 +426,7 @@ async function sendBills(n) {
       const bill = seen(await call(ROUTER(chat.pid), 'bill', [chat.key, wants, chat.tls.hash]), 'Billed');
       if (!alive(n)) return;
       chat.billed = Number(bill.tokens); chat.state = 'billed';
-      if (chat.billed > chat.tokens) {
+      if (chat.billed > chat.tokens || bill.receipt !== chat.tls.hash) {         // more than the receipt shows, or a bill that names another receipt
         await call(APP(), 'object', [chat.key]);
         if (!alive(n)) return;
         chat.objected = true; chat.state = 'objected';

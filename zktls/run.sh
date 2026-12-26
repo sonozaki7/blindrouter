@@ -1,13 +1,13 @@
 #!/bin/bash
-# Trip zkTLS: make one real TLSNotary proof and check it. About 10 seconds once built.
+# zkTLS receipts: make one real TLSNotary proof and check it. About 10 seconds once built.
 #   ./run.sh          make a proof, check it, try 5 ways to cheat, then the same with the bill ("usage") shown
-# Everything runs on this laptop (127.0.0.1, ports 41180 and 41181). Nothing leaves it.
+# Everything runs on this laptop (127.0.0.1, ports 41150 and 41151). Nothing leaves it.
 set -u
 cd "$(dirname "$0")"
 export PATH="$HOME/.cargo/bin:$PATH"
 BIN=tlsn-src/target/release/trip-zktls
 HOST=cedar-ai.test          # the pretend AI company's name (".test" can never be a real site)
-CPORT=41180; NPORT=41181
+CPORT=41150; NPORT=41151
 OUT=out
 
 if [ ! -x "$BIN" ] || [ trip-zktls/src/main.rs -nt "$BIN" ]; then
@@ -24,17 +24,17 @@ trap cleanup EXIT
 waitport() { for _ in $(seq 50); do nc -z 127.0.0.1 "$1" 2>/dev/null && return 0; sleep 0.1; done; echo "port $1 did not open"; exit 2; }
 
 # 1. A throw-away certificate authority and a certificate for the pretend company (deleted keys at the end).
-openssl req -x509 -newkey rsa:2048 -nodes -keyout $OUT/ca.key -out $OUT/ca.crt -days 2 -subj "/CN=Trip demo root" 2>/dev/null
+openssl req -x509 -newkey rsa:2048 -nodes -keyout $OUT/ca.key -out $OUT/ca.crt -days 2 -subj "/CN=BlindRouter demo root" 2>/dev/null
 openssl req -newkey rsa:2048 -nodes -keyout $OUT/company.key -out $OUT/company.csr -subj "/CN=$HOST" 2>/dev/null
 printf "basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nsubjectAltName=DNS:$HOST\n" > $OUT/ext.cnf
 openssl x509 -req -in $OUT/company.csr -CA $OUT/ca.crt -CAkey $OUT/ca.key -CAcreateserial -out $OUT/company.crt -days 2 -sha256 -extfile $OUT/ext.cnf 2>/dev/null
 openssl x509 -in $OUT/ca.crt -outform der -out $OUT/ca.der
 
-# 2. The chat, with a one-time tripwire link inside (made the way server.js makes it).
-TOKEN=$(node -e "console.log((BigInt('0x'+require('crypto').randomBytes(8).toString('hex'))>>2n).toString(36))")   # a 62-bit one-time number, as in server.js
-LINK="http://127.0.0.1:41160/t/$TOKEN"
+# 2. The chat, with a random label (as in server.js, where it stands in the "user" field).
+TOKEN=$(node -e "console.log((BigInt('0x'+require('crypto').randomBytes(8).toString('hex'))>>2n).toString(36))")
+LINK="trip-$TOKEN"
 CHAT="My landlord wants to evict me because of my illness. What are my rights?"
-printf '{"model":"cedar-1","messages":[{"role":"user","content":"%s\\n\\nSource: %s"}]}' "$CHAT" "$LINK" > $OUT/body.json
+printf '{"model":"cedar-1","user":"%s","messages":[{"role":"user","content":"%s"}]}' "$LINK" "$CHAT" > $OUT/body.json
 
 # 3. Start the pretend company and the notary.
 export TEST_ACCOUNT_KEY="sk-test-$(openssl rand -hex 16)"   # a made-up account key, only for this run
@@ -71,26 +71,26 @@ ok()   { N=$((N+1)); echo "PASS  $1"; }
 bad()  { N=$((N+1)); BAD=$((BAD+1)); echo "FAIL  $1"; }
 V() { $BIN verify --proof "$1" --ca $OUT/ca.der --notary-key "$2" --host "$3" --link "$4"; }
 
-if V $OUT/trip.proof "$KEY" $HOST "$LINK" > $OUT/verify.txt 2>&1; then ok "the proof holds: this link was sent to $HOST over TLS"; else bad "the true proof was refused"; fi
+if V $OUT/trip.proof "$KEY" $HOST "$LINK" > $OUT/verify.txt 2>&1; then ok "the proof holds: a chat with this label was sent to $HOST over TLS"; else bad "the true proof was refused"; fi
 sed 's/^/      /' $OUT/verify.txt
 
-grep -q "$TOKEN" $OUT/company-kept.json 2>/dev/null && ok "the company really received (and kept) the chat with the link" || bad "the company did not get the link"
+grep -q "$TOKEN" $OUT/company-kept.json 2>/dev/null && ok "the company really received (and kept) the chat with the label" || bad "the company did not get the label"
 if grep -qa "landlord" $OUT/trip.proof || grep -qa "illness" $OUT/trip.proof || grep -qa "private advice" $OUT/trip.proof; then bad "the proof file holds chat text"; else ok "the proof file holds no word of the chat or of the answer"; fi
 
 # 5 ways to cheat
-OTHER="http://127.0.0.1:41160/t/$(openssl rand -hex 6)"
-V $OUT/trip.proof "$KEY" $HOST "$OTHER" >/dev/null 2>&1 && bad "accepted for another link" || ok "refused: claiming another link was sent"
+OTHER="trip-$(openssl rand -hex 6)"
+V $OUT/trip.proof "$KEY" $HOST "$OTHER" >/dev/null 2>&1 && bad "accepted for another label" || ok "refused: claiming another label was sent"
 V $OUT/trip.proof "$KEY" other-ai.test "$LINK" >/dev/null 2>&1 && bad "accepted for another server" || ok "refused: claiming it went to another company"
 V $OUT/trip.proof "02$(openssl rand -hex 32)" $HOST "$LINK" >/dev/null 2>&1 && bad "accepted with an unknown notary" || ok "refused: a notary the jury does not trust"
-# change one letter of the link inside the proof file
-python3 - "$OUT/trip.proof" "$OUT/forged-link.proof" "$TOKEN" <<'PY'
+# change one letter of the label inside the proof file
+python3 - "$OUT/trip.proof" "$OUT/forged-label.proof" "$TOKEN" <<'PY'
 import sys
 b = bytearray(open(sys.argv[1],'rb').read()); t = sys.argv[3].encode(); i = b.find(t)
-assert i >= 0, "link not found in proof file"
+assert i >= 0, "label not found in proof file"
 b[i] = ord('0') if b[i] != ord('0') else ord('1'); open(sys.argv[2],'wb').write(b)
 PY
 FORGED=$(python3 -c "import sys;t=sys.argv[1];print(('0' if t[0]!='0' else '1')+t[1:])" "$TOKEN")
-V $OUT/forged-link.proof "$KEY" $HOST "http://127.0.0.1:41160/t/$FORGED" >/dev/null 2>&1 && bad "accepted a forged link" || ok "refused: one letter of the link changed inside the proof file"
+V $OUT/forged-label.proof "$KEY" $HOST "trip-$FORGED" >/dev/null 2>&1 && bad "accepted a forged label" || ok "refused: one letter of the label changed inside the proof file"
 # cut the proof file short
 head -c $(( $(wc -c < $OUT/trip.proof) - 40 )) $OUT/trip.proof > $OUT/cut.proof
 V $OUT/cut.proof "$KEY" $HOST "$LINK" >/dev/null 2>&1 && bad "accepted a cut file" || ok "refused: a damaged proof file"
@@ -102,7 +102,7 @@ if V $OUT/usage.proof "$KEY" $HOST "$LINK" > $OUT/verify-usage.txt 2>&1 && [ "$(
 sed 's/^/      /' $OUT/verify-usage.txt
 if grep -qaE "landlord|illness|private advice|keep nothing" $OUT/usage.proof; then bad "the proof with the usage holds chat text"; else ok "the proof with the usage holds no word of the chat or of the answer text"; fi
 V $OUT/usage.proof "$KEY" other-ai.test "$LINK" >/dev/null 2>&1 && bad "usage proof accepted for another server" || ok "refused: the usage proof for another company"
-V $OUT/usage.proof "$KEY" $HOST "$OTHER" >/dev/null 2>&1 && bad "usage proof accepted for another link" || ok "refused: the usage proof with another link"
+V $OUT/usage.proof "$KEY" $HOST "$OTHER" >/dev/null 2>&1 && bad "usage proof accepted for another label" || ok "refused: the usage proof with another label"
 # change the first digit of the bill inside the proof file
 python3 - "$OUT/usage.proof" "$OUT/forged-usage.proof" <<'PY'
 import sys

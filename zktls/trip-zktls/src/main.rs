@@ -1,10 +1,10 @@
-// Trip zkTLS: one real TLSNotary proof that a request holding the hidden tripwire link
-// was sent to one named server over TLS, showing only the link.
+// zkTLS receipts: one real TLSNotary proof that a request with this label
+// was sent to one named server over TLS, showing only the label (option --link) and, if asked, one part of the answer.
 //
 //   notary  = the second party. It takes part in the TLS connection without seeing the text,
 //             and signs what was sent (as locked fingerprints).
 //   prove   = the app. It talks to the AI company together with the notary, then writes
-//             a proof file that opens only the headers and the tripwire link.
+//             a proof file that opens only the headers and the label.
 //   verify  = anyone (the jury). Checks the proof file with no network at all.
 //
 // Adapted from the TLSNotary examples (crates/examples/attestation), Apache-2.0 / MIT.
@@ -63,9 +63,9 @@ enum Cmd {
         #[arg(long)] server: String,
         #[arg(long)] host: String,
         #[arg(long)] ca: PathBuf,
-        /// File with the request body (the chat with the tripwire link inside).
+        /// File with the request body (the chat, with the label in it).
         #[arg(long)] body: PathBuf,
-        /// The tripwire link: the only part of the body the proof will show.
+        /// The label of this chat: the only part of the body the proof will show.
         #[arg(long)] link: String,
         #[arg(long)] out: PathBuf,
         /// Where to write the company's answer (the response body), so the app can pass it on to the asker.
@@ -305,7 +305,7 @@ async fn prove(notary: &str, server: &str, host: &str, ca: &PathBuf, body: &Path
     path: &str, auth: Option<HeaderValue>, hide: Vec<String>, any_status: bool) -> Result<()> {
     let body = std::fs::read(body).context("read body file")?;
     if find(&body, link.as_bytes()).is_none() {
-        bail!("the body does not hold the link");
+        bail!("the body does not hold the label");
     }
     if !path.starts_with('/') { bail!("the path must start with /"); }
     let t0 = std::time::Instant::now();
@@ -358,12 +358,12 @@ async fn prove(notary: &str, server: &str, host: &str, ca: &PathBuf, body: &Path
     }
     let mut prover = prover_task.await??;
 
-    // Cut what was sent into pieces: headers | chat before the link | the link | chat after it.
+    // Cut what was sent into pieces: headers | chat before the label | the label | chat after it.
     // Each piece gets its own locked fingerprint, so later each can be opened or kept shut alone.
     let sent = prover.transcript().sent().to_vec();
     let recv = prover.transcript().received().to_vec();
     let body_at = find(&sent, b"\r\n\r\n").ok_or(anyhow!("no end of headers"))? + 4;
-    let link_at = body_at + find(&sent[body_at..], link.as_bytes()).ok_or(anyhow!("link not in what was sent"))?;
+    let link_at = body_at + find(&sent[body_at..], link.as_bytes()).ok_or(anyhow!("label not in what was sent"))?;
     let link_end = link_at + link.len();
     let status_end = find(&recv, b"\r\n").ok_or(anyhow!("no status line"))?;
 
@@ -434,7 +434,7 @@ async fn prove(notary: &str, server: &str, host: &str, ca: &PathBuf, body: &Path
     let provider = CryptoProvider::default();
     request.validate(&attestation, &provider)?;
 
-    // The proof file: open the headers (never the account key) and the link in what was sent, the status line in the answer.
+    // The proof file: open the headers (never the account key) and the label in what was sent, the status line in the answer.
     // With --show-answer also that one part of the answer. The chat and the rest of the company's answer stay shut. The secrets never touch the disk.
     let mut builder = secrets.transcript_proof_builder();
     for r in &open_headers { builder.reveal_sent(r)?; }
@@ -564,14 +564,14 @@ fn verify(proof: &PathBuf, ca: &PathBuf, notary_key: &str, host: &str, link: &st
         bail!("the proof is for another server: {}", name.as_str());
     }
 
-    // 4. The link is in the body, and nothing else of the body is open.
+    // 4. The label is in the body, and nothing else of the body is open.
     let t = transcript.ok_or(anyhow!("the proof opens nothing"))?;
     let sent = t.sent_unsafe(t.len_sent()).map_err(|e| anyhow!("{e:?}"))?;
     let recv = t.received_unsafe(t.len_received()).map_err(|e| anyhow!("{e:?}"))?;
     let body_at = find(&sent, b"\r\n\r\n").ok_or(anyhow!("the headers are not open"))? + 4;
     let open_in_body: Vec<u8> = sent[body_at..].iter().copied().filter(|b| *b != 0).collect();
     if open_in_body != link.as_bytes() {
-        bail!("the body does not show exactly this link (it shows: {:?})", String::from_utf8_lossy(&open_in_body));
+        bail!("the body does not show exactly this label (it shows: {:?})", String::from_utf8_lossy(&open_in_body));
     }
     let hidden = sent[body_at..].len() - open_in_body.len();
 
@@ -589,7 +589,7 @@ fn verify(proof: &PathBuf, ca: &PathBuf, notary_key: &str, host: &str, link: &st
     println!("  server:  {host}  (its certificate chains to the given root)");
     println!("  time:    {time}");
     println!("  notary:  {got_key}");
-    println!("  link:    {link}");
+    println!("  label:   {link}");
     if let Some(a) = answer {
         println!("  answer:  {}", String::from_utf8_lossy(&a).replace(['\r', '\n'], " ")); // always one line
     }

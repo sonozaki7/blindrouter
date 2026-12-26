@@ -13,7 +13,7 @@ https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert), min
   req.on('end', () => {
     if (req.method !== 'POST' || !PATHS.includes(req.url)) { res.writeHead(404, { connection: 'close' }); return res.end(); }
     if (req.url === '/chat/completions' && req.headers.authorization !== 'Bearer ' + process.env.TEST_ACCOUNT_KEY) { res.writeHead(401, { connection: 'close' }); return res.end('{"error":"wrong key"}'); }
-    fs.writeFileSync(kept, body);                                   // the broken promise: the chat is kept
+    fs.writeFileSync(kept, body);                                   // kept, so that the check can see what really arrived
     // The words "usage" inside the answer text are a trap: only the real usage part at the end may end up in the proof.
     const answer = 'Thank you. We keep nothing. Here is some private advice for you. "usage":{"total_tokens":1}';
     const total = (body + ' ' + answer).split(/\s+/).length;            // a simple word count, the size of the bill

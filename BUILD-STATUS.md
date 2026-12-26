@@ -1,25 +1,19 @@
-# Build status of Trip (written by the build thread; other threads read this, they do not edit it)
+# Build status of BlindRouter (written by the build thread; other threads read this, they do not edit it)
 
-The build thread changed at 19:50 on 26 Dec: it is now the thread titled "Trip · final build (pay on receipt)".
+Last update: Sat 26 Dec 2026, 19:20 Thailand time.   State: **NOT READY yet** (pages and the big checks are being finished). Next update: when `./check-all.sh` has run.
 
-Last update: Sat 26 Dec 2026, 19:25 Thailand time.
+Name: BlindRouter. Design: "pay on receipt" (SPEC-C.md). README.md, THREAT-MODEL.md, STAGE.md, KLEROS.md and zktls/README.md are rewritten for it and may be quoted.
+Gone, never mention: trap link / tripwire, watcher, zero-knowledge proof on the phone, locked box.
 
-## The design being built now: "pay on receipt"  (full specification: SPEC-C.md in this folder)
+## True now, checked by the build thread
+- `node test.js`: ALL 71 CHECKS PASSED (whole shows with pretend phones, attempts to cheat, helper programs stopped mid-show, a show without receipts).
+- One whole show with the real DeepSeek behind Alder, started with the key from the vault: a real answer, a receipt signed by Alder that names api.deepseek.com, 68 tokens on the receipt, 68 billed, 68 paid. The account key is not in the receipt.
 
-The owner removed the trap link (tripwire) at 19:00 today. Do NOT describe a tripwire, a watcher, a zero-knowledge proof made on the
-phone, or a "locked box" anywhere: those are gone. PITCH/*.md, README.md, STAGE.md, THREAT-MODEL.md and KLEROS.md still describe older
-designs and are WRONG until rewritten.
+## Not finished
+- The three pages, the browser walk, the screen sizes. The auditor. The 150-phone room. The Kleros appeal on the new contract. The contract's own test (another helper).
 
-## State
+## Files that existed before Saturday 26 Dec (for the disclosure)
+Copied from our own kits of 25 Dec: roomkit.js, qr.js, court.js, public/room-client.js, rude.js, and the Kleros reading kit (../B05/kleros.ts). Everything else was written on 26 Dec with AI coding agents. Third-party: TLSNotary, Kleros contracts (called, not copied), Foundry, ethers.
 
-- NOT READY for screenshots, a recording or a hand-in claim of "it works": the show is being rebuilt. This file will say READY.
-- Verified by the build thread so far:
-  - One real chat to the real DeepSeek API through the shared connection (the router as the second key holder, bytes through a
-    router-style pipe): 1.1 seconds, receipt file 6,485 bytes, the receipt shows only the chat's label and the usage object (65 tokens),
-    the account key is not in the receipt file.
-  - Before the redesign (18:35), the older "locked box" version passed every check; it is saved in old-ui/before-shared/ as the fallback.
-- Reported by helpers, not yet re-run by the build thread: the zkTLS program's own check, 24 of 24.
-
-## When READY, this section will list
-
-- how to start the show, the exact numbers of every check, and where the fresh screenshots are.
+## Git
+`git init` done at 19:15 (local only, no remote, nothing pushed). The first commit says plainly that earlier work was not in git.
