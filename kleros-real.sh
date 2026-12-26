@@ -10,6 +10,7 @@
 #   kleros-real.sh addr                     the two addresses and how much test ETH each holds
 #   kleros-real.sh share [amount]           the asker sends the juror a little test ETH for fees (default 0.002ether)
 #   kleros-real.sh juror|open|status|draw|vote 1|finish      the same steps as kleros-testnet.sh
+#   kleros-real.sh agentic <step>           the same steps for the second case, in the Agentic Commerce Court
 #   kleros-real.sh --local PORT <step>      the same against a local anvil copy on 127.0.0.1:PORT (rehearsal)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -18,6 +19,7 @@ export PATH="$HOME/.foundry/bin:$HOME/.nvm/versions/node/v22.22.2/bin:/opt/homeb
 key() { printf '0x%s' "$(printf '%s' "blindrouter-$1:$SEED" | /usr/bin/shasum -a 256 | cut -c1-64)"; }
 AK=$(key asker); JK=$(key juror)
 ASKER=$(cast wallet address --private-key "$AK"); JUROR=$(cast wallet address --private-key "$JK")
+if [ "${1:-}" = agentic ]; then shift; export KLEROS_COURT=8 STAKE_PNK=19000 STATE=./kleros-agentic.state; fi   # the second case: court 8, the Agentic Commerce Court
 export STAKE_PNK="${STAKE_PNK:-10000}"   # all that one faucet request gives; more stake = more chance our juror is drawn
 export ASKER JUROR ASKER_OPTS="--private-key $AK" JUROR_OPTS="--private-key $JK"
 if [ "${1:-}" = "--local" ]; then export RPC="http://127.0.0.1:${2:?port}"; shift 2

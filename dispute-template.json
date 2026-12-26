@@ -1,0 +1,25 @@
+{
+  "title": "BlindRouter: did the router bill more than its own receipts show?",
+  "description": "A router carries AI chats it cannot read, and is paid only against receipts it signed itself. A receipt shows how many tokens a chat used and never the chat. The router locked a deposit behind the promise to bill no more than its receipts show. One or more of its bills were objected to. The facts of this case (chat labels, billed and receipt numbers, the receipt's fingerprint, the router's signing key) are in the evidence. No chat text is part of this case.",
+  "question": "Did the router bill more than its own receipts show?",
+  "answers": [
+    {
+      "id": "0x1",
+      "title": "Overcharged",
+      "description": "For at least one objected chat, the bill on the chain is higher than the token count on a valid receipt signed by the router, or there is no valid receipt for it. The router loses its deposit: half goes to the people it billed, half is destroyed."
+    },
+    {
+      "id": "0x2",
+      "title": "Billed right",
+      "description": "For every objected chat, the bill is equal to or lower than the token count on a valid receipt signed by the router. The router keeps its deposit and is paid for these chats."
+    }
+  ],
+  "policyURI": "/ipfs/QmYoUzD34KVAP5VX1iXyMmGhVKgR1LgxfpemhakqxFScW5",
+  "frontendUrl": "https://blindrouter.qolso.com",
+  "arbitratorChainID": "421614",
+  "arbitratorAddress": "0xE8442307d36e9bf6aB27F1A009F95CE8E11C3479",
+  "category": "Other",
+  "lang": "en_US",
+  "specification": "KIP001",
+  "version": "1.0"
+}

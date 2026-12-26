@@ -43,7 +43,7 @@ case "$R" in
   *) echo "set RPC to a local anvil copy (http://127.0.0.1:PORT) or, with REAL=yes, to https://sepolia-rollup.arbitrum.io/rpc"; exit 2 ;;
 esac
 [ "$(cast chain-id -r "$R")" = 421614 ] || { echo "this chain is not the Kleros test network (421614), refusing"; exit 2; }
-TC=; T=; PAYTO=; CHAT=; CASE=; EVIDENCE_SENT=; CASE_WHERE=
+TC=; T=; PAYTO=; CHAT=; CASE=; EVIDENCE_SENT=; CASE_WHERE=; BILL_TX=
 [ -f "$STATE" ] && . "$STATE"
 [ -z "$CASE_WHERE" ] || [ "$CASE_WHERE" = "$WHERE" ] || { echo "$STATE belongs to a case on the $CASE_WHERE network, not this one. Set STATE to another file."; exit 2; }
 keep() { echo "$1=$2" >> "$STATE"; }
@@ -63,6 +63,7 @@ bound() { ask 1 "$TC" "trip()(address)"; }
 dispute() { ask "$1" "$CORE" "disputes(uint256)(uint96,address,uint8,bool,uint256)" "$CASE"; }                        # 3 = stage: 0 evidence 1 commit 2 vote 3 appeal 4 execution; 4 = ruling carried out; 5 = since when
 voter() { ask "$1" "$DK" "getVoteInfo(uint256,uint256,uint256)(address,bytes32,uint256,bool)" "$CASE" 0 0; }          # 1 = the drawn juror, 4 = has voted
 phase() { ask 1 "$SM" "phase()(uint8)"; }                                                                             # 0 staking, 1 waiting for a random number, 2 drawing
+stake_in() { ask 3 "$SM" "getJurorBalance(address,uint96)(uint256,uint256,uint256,uint256)" "$2" "$1"; }
 stake() { ask 3 "$SM" "getJurorBalance(address,uint96)(uint256,uint256,uint256,uint256)" "$1" "$COURT"; }
 holds() { cast balance -e "$1" -r "$R"; }
 small() { echo "$1" | tr 'A-F' 'a-f'; }
@@ -76,6 +77,12 @@ main() {            # everything stands in one function, so the script is read c
 case "${1:-}" in
 juror)
   JU="${JUROR:?set JUROR to the address of the juror account}"; WANT="${STAKE}000000000000000000"
+  if [ "$COURT" != 6 ] && ! is 0 stake_in 6 "$JU"; then juror "$CORE" "setStake(uint96,uint256)" 6 0 >/dev/null; wait_for 0 stake_in 6 "$JU"; echo "took the stake out of court 6"; fi   # our first case was there
+  FREE=$(ask 1 "$PNK" "balanceOf(address)(uint256)" "$JU")
+  if ! is "$WANT" stake "$JU" && [ "$(node -p "BigInt('$FREE') < BigInt('$WANT')")" = true ] && [ "$FREE" != 0 ]; then      # this court asks for more than one gift of the faucet: the asker takes its own and lends it
+    is 0 ask 1 "$PNK" "balanceOf(address)(uint256)" "$ASKER" && asker "$FAUCET" "request()" >/dev/null; sleep 2
+    asker "$PNK" "transfer(address,uint256)" "$JU" "$(node -p "String(BigInt('$WANT') - BigInt('$FREE'))")" >/dev/null; wait_for "$WANT" ask 1 "$PNK" "balanceOf(address)(uint256)" "$JU"; echo "the asker lent the rest of the test PNK"
+  fi
   if is "$WANT" stake "$JU"; then echo "already done: juror $JU has $STAKE test PNK staked in court $COURT"; exit 0; fi
   if [ "$(ask 1 "$PNK" "balanceOf(address)(uint256)" "$JU")" = 0 ]; then juror "$FAUCET" "request()" >/dev/null; echo "took 10,000 free test PNK"; fi
   is "$WANT" ask 1 "$PNK" "allowance(address,address)(uint256)" "$JU" "$CORE" || juror "$PNK" "approve(address,uint256)" "$CORE" "$WANT" >/dev/null
@@ -111,7 +118,7 @@ open)
   echo "3. the pretend router Cedar locked $BOND behind its promise"
   if is 0 tab 4; then asker "$T" "openFor(bytes32,address,uint8,uint256)" "$CHAT" "$PAYTO" 1 "$HOLD_WEI" --value "$HOLD_WEI" >/dev/null; wait_for 1 tab 4; fi
   echo "4. $HOLD is held for one chat of the person $PAYTO"
-  if is 1 tab 4; then asker "$T" "bill(bytes32,uint32,bytes32)" "$CHAT" "$(of billed)" "$(of receipt)" >/dev/null; wait_for 2 tab 4; fi
+  if is 1 tab 4; then BILL_TX=$(asker "$T" "bill(bytes32,uint32,bytes32)" "$CHAT" "$(of billed)" "$(of receipt)" | jq -r .transactionHash); keep BILL_TX "$BILL_TX"; wait_for 2 tab 4; fi
   if is 2 tab 4; then asker "$T" "object(bytes32)" "$CHAT" >/dev/null; wait_for 3 tab 4; fi
   echo "5. Cedar billed $(tab 7) tokens, its receipt shows $(of tokens): objected"
   if is 1 router 4; then asker "$T" "openCase(uint8)" 1 >/dev/null; wait_for 2 router 4; fi
@@ -122,7 +129,7 @@ open)
     wait_for true look 3; N=$(look 7); [ -n "$N" ] || { echo "could not read the case number: run open again"; exit 1; }
     CASE=$N; keep CASE "$CASE"
   fi
-  asker "$EVID" "submitEvidence(uint256,string)" "$(ask 1 "$TC" "evidenceGroup(uint256)(uint256)" "$CASE")" "$(of evidence)" >/dev/null; keep EVIDENCE_SENT yes
+  asker "$EVID" "submitEvidence(uint256,string)" "$(ask 1 "$TC" "evidenceGroup(uint256)(uint256)" "$CASE")" "$(of evidence | sed "s#CONTRACT#https://sepolia.arbiscan.io/address/$T#g; s#BILLTX#https://sepolia.arbiscan.io/tx/$BILL_TX#g")" >/dev/null; keep EVIDENCE_SENT yes
   echo "7. appealed: Kleros case $CASE is open (jury fee $(cast from-wei "$FEE") test ETH).  Page: $(page)"
   echo "Next: ./kleros-testnet.sh draw, again every few minutes until the juror is drawn; then ./kleros-testnet.sh vote 1" ;;
 draw)
@@ -139,18 +146,25 @@ vote)
   drawn || { echo "no juror is drawn yet: ./kleros-testnet.sh draw"; exit 1; }
   is "$JU" voter 1 || { echo "the court drew $(voter 1), not our juror $JU. Only that person can vote."; exit 1; }
   if is false voter 4; then
-    if is 0 dispute 3; then asker "$CORE" "passPeriod(uint256)" "$CASE" >/dev/null 2>&1 || true; for i in 1 2 3 4 5 6; do is 2 dispute 3 && break; sleep 1; done; fi
-    is 2 dispute 3 || { echo "voting is not open (stage $(dispute 3): 0 = evidence, 3 = the vote is over). The evidence time is 5 minutes: try again soon."; exit 1; }
-    juror "$DK" "castVote(uint256,uint256[],uint256,uint256,string)" "$CASE" "[0]" "$ANSWER" 0 "I compared the bill on the chain with the receipt of the chat." >/dev/null; wait_for true voter 4
+    HIDDEN=$(ask 2 "$CORE" "courts(uint256)(uint96,bool,uint256,uint256,uint256,uint256,bool)" "$COURT"); FIRST=2; [ "$HIDDEN" = true ] && FIRST=1       # true = the vote is sealed first and opened later
+    WHY="I compared the bill on the chain with the receipt of the chat."; SALT=0; [ "$HIDDEN" = true ] && SALT=$(cast to-dec "$(cast keccak "blindrouter-$CASE-$JU")")
+    if is 0 dispute 3; then asker "$CORE" "passPeriod(uint256)" "$CASE" >/dev/null 2>&1 || true; for i in 1 2 3 4 5 6; do is $FIRST dispute 3 && break; sleep 1; done; fi
+    if is 1 dispute 3; then
+      ZERO=0x0000000000000000000000000000000000000000000000000000000000000000
+      if is $ZERO voter 2; then juror "$DK" "castCommit(uint256,uint256[],bytes32)" "$CASE" "[0]" "$(ask 1 "$DK" "hashVote(uint256,uint256,string)(bytes32)" "$ANSWER" "$SALT" "$WHY")" >/dev/null; for i in 1 2 3 4 5 6 7 8; do is $ZERO voter 2 || break; sleep 1; done; echo "the sealed vote is in"; fi
+      asker "$CORE" "passPeriod(uint256)" "$CASE" >/dev/null 2>&1 || true; for i in 1 2 3 4 5 6; do is 2 dispute 3 && break; sleep 1; done
+    fi
+    is 2 dispute 3 || { echo "voting is not open (stage $(dispute 3): 0 = evidence, 3 = the vote is over). The evidence time is not over: try again soon."; exit 1; }
+    juror "$DK" "castVote(uint256,uint256[],uint256,uint256,string)" "$CASE" "[0]" "$ANSWER" "$SALT" "$WHY" >/dev/null; wait_for true voter 4
   else echo "the juror has voted already"; fi
   if is 2 dispute 3; then asker "$CORE" "passPeriod(uint256)" "$CASE" >/dev/null 2>&1 || true; sleep 1; fi       # every juror has voted, so the vote may end early
-  is 2 dispute 3 && { echo "the vote for answer $(voter 3) is in, but the stage did not move on yet: run vote again, the 12 hours start only then"; exit 1; }
-  echo "the juror voted for answer $(voter 3). The appeal time runs (12 hours in court 6). Then: ./kleros-testnet.sh finish" ;;
+  is 2 dispute 3 && { echo "the vote for answer $(voter 3) is in, but the stage did not move on yet: run vote again, the appeal time starts only then"; exit 1; }
+  echo "the juror voted for answer $(voter 3). The appeal time runs. Then: ./kleros-testnet.sh finish" ;;
 finish)
   need_case
   drawn && is true voter 4 || { echo "the juror has not voted yet: ./kleros-testnet.sh vote 1"; exit 1; }
   if ! is 4 dispute 3; then asker "$CORE" "passPeriod(uint256)" "$CASE" >/dev/null 2>&1 || true; for i in 1 2 3 4 5 6; do is 4 dispute 3 && break; sleep 1; done; fi
-  is 4 dispute 3 || { echo "the appeal time (12 hours after the vote in court 6) is not over yet. See ./kleros-testnet.sh status"; exit 1; }
+  is 4 dispute 3 || { echo "the appeal time is not over yet. See ./kleros-testnet.sh status"; exit 1; }
   if is false dispute 4; then                                # anyone may press this; Kleros' own helper may have been faster
     TX=$(asker "$CORE" "executeRuling(uint256)" "$CASE" | jq -r .transactionHash); wait_for true dispute 4; echo "the Kleros court carried out its ruling in transaction $TX"
   else echo "the Kleros court has carried out its ruling already"; fi

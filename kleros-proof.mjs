@@ -18,11 +18,13 @@ const DIR = path.resolve(HERE, process.env.EVIDENCE || 'kleros-real-evidence'), 
 const ROUTER = 'Cedar', MOST = 1000;                                               // the money held for one chat pays for this many tokens (kleros-testnet.sh counts the same)
 const stop = why => { console.error(why); process.exit(2); };
 
+let checked = '';                                                                  // what the open checker printed
 function check() {                                                                 // the way a stranger would check it
   const { label, host } = JSON.parse(readFileSync(file('case.json'), 'utf8')), notaryKey = readFileSync(file('notary.pub'), 'utf8').trim();
   const said = execFileSync(path.join(HERE, CHECKER), ['verify', '--proof', file('receipt.tlsn'), '--ca', file('ca.der'), '--notary-key', notaryKey, '--host', host, '--link', label], { encoding: 'utf8' });
   const shown = /^ *answer: +"usage":(\{.*\})\s*$/m.exec(said), tokens = shown ? Number(JSON.parse(shown[1]).total_tokens) : 0;
   if (!/^PROOF HOLDS/m.test(said) || !/HTTP\/1\.1 200 OK/.test(said) || !Number.isInteger(tokens) || tokens < 1) throw new Error('the receipt does not hold, or shows no token count');
+  checked = said;
   return { label, host, notaryKey, tokens, receipt: ethers.keccak256(readFileSync(file('receipt.tlsn'))) };
 }
 
@@ -48,13 +50,16 @@ if (process.argv[2] === 'save') {
   const promise = 'We cannot read your chat. We are paid only against the receipt of a connection we could not read, and never more than it shows.';
   const pledge = promise + ' Sent only to ' + x.host + '. Receipts signed with ' + x.notaryKey;      // the same words as in server.js
   const question = 'Did ' + ROUTER + ' bill more than its own receipts show?', options = ['Overcharged', 'Billed right'];
-  const evidence = 'TEST CASE of the hackathon project BlindRouter. ' + ROUTER + ' is a pretend AI router, its AI company is a pretend one, and all money is test money. Promise: "' + promise + '" Backed by a deposit of test ETH. ' +
-    'Fact 1: for the chat with the label ' + x.label + ' ' + ROUTER + ' billed ' + billed + ' tokens. Fact 2: the receipt of that chat shows ' + x.tokens + ' tokens. The receipt is a real zkTLS file (TLSNotary), signed with the key in ' + ROUTER + '\'s pledge on the chain: ' + x.notaryKey +
-    '. The bill on the chain names the fingerprint of the file: ' + x.receipt + '. The file and the command to check it are in the project folder kleros-real-evidence. Nobody was shown the chat. ' +
-    ROUTER + ' says: "Our meter counted more tokens than the receipt shows. The receipt is the user\'s file, not ours." First answer, written down by the test account in place of a room vote: "' + options[0] + '". The same account appealed for ' + ROUTER +
-    '. What each answer does: answer 1 takes the deposit from ' + ROUTER + ': half is burned, half goes to the person who was billed, and the money held for the chat goes back; answer 2 leaves the deposit with ' + ROUTER + ' and gives it the money held for the chat.';
-  const template = JSON.stringify({ title: question, description: evidence, question,
-    answers: options.map((title, i) => ({ id: '0x0' + (i + 1), title, description: 'Choose this if you find: ' + title })),
-    policyURI: '', category: 'Other', lang: 'en_US', version: '1.0', arbitratorAddress: '0xE8442307d36e9bf6aB27F1A009F95CE8E11C3479', arbitratorChainID: '421614' });
-  console.log(JSON.stringify({ label: x.label, chat: ethers.id(x.label), receipt: x.receipt, tokens: x.tokens, billed, pledge: ethers.id(pledge), template, evidence: JSON.stringify({ name: 'Evidence', description: evidence }) }));
+  const proof = checked.trim().split('\n').slice(0, 40).join('\n');
+  const RAW = 'https://raw.githubusercontent.com/sonozaki7/blindrouter/main/';
+  const about = 'TEST CASE of a hackathon project, with test money. ' + ROUTER + ' is an AI router: it carries a buyer\'s chats to an AI company, cannot read them, and is paid by the token, only against receipts that it signed itself. ' +
+    'It locked a deposit behind this promise: "' + promise + '" The buyer\'s program objected to one bill. ' + ROUTER + ' disagrees. Compare two numbers: the tokens in the bill on the chain, and the tokens on the receipt. No chat text is part of the case. Rules for jurors: ' + RAW + 'policy.md';
+  // CONTRACT and BILLTX become links once both are on the chain (kleros-testnet.sh)
+  const file2 = '## The bill\n' + ROUTER + ' billed **' + billed + ' tokens** for the chat ' + ethers.id(x.label) + ' (label ' + x.label + ').\n- Transaction of the bill: BILLTX\n- Contract that holds the deposit: CONTRACT\n- The bill names the receipt by its keccak256 fingerprint: ' + x.receipt +
+    '\n\n## The receipt\nThe receipt of that chat shows **' + x.tokens + ' tokens**. ' + ROUTER + ' signed it with the key from its own promise on the chain: ' + x.notaryKey + '\n- The file: ' + RAW + 'kleros-real-evidence/receipt.tlsn\n- How to check it, with open code: ' + RAW + 'kleros-real-evidence/README.txt\n- What the open checker prints for this file:\n\n```\n' + proof +
+    '\n```\n\n## What ' + ROUTER + ' says\n"Our meter counted more tokens than the receipt shows. The receipt is the user\'s file, not ours."\n\n## Said openly\nThis is a staged test: ' + ROUTER + ' and its AI company are run by the project, and the receipt was made in a test run on 26 December 2026. Both numbers can be checked as they stand.';
+  const CASE = JSON.parse(readFileSync(path.join(HERE, 'dispute-template.json'), 'utf8'));
+  const template = JSON.stringify({ title: 'BlindRouter test case: d' + question.slice(1), description: about, question, answers: CASE.answers,
+    policyURI: CASE.policyURI, frontendUrl: CASE.frontendUrl, category: 'Other', lang: 'en_US', specification: 'KIP001', version: '1.0', arbitratorAddress: '0xE8442307d36e9bf6aB27F1A009F95CE8E11C3479', arbitratorChainID: '421614' });
+  console.log(JSON.stringify({ label: x.label, chat: ethers.id(x.label), receipt: x.receipt, tokens: x.tokens, billed, pledge: ethers.id(pledge), template, evidence: JSON.stringify({ name: 'The bill, the receipt and how to check both', description: file2 }) }));
 }

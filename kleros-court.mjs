@@ -19,6 +19,7 @@ import { ARBITRUM_SEPOLIA as NET, SEL, encode, makeCourt } from './kleros-kit.mt
 const { ethers } = createRequire(import.meta.url)('ethers');
 const ART = JSON.parse(readFileSync(new URL('./chain/TripCourt.json', import.meta.url), 'utf8'));
 const C = new ethers.Interface(ART.abi);
+const CASE = JSON.parse(readFileSync(new URL('./dispute-template.json', import.meta.url), 'utf8'));   // what the Kleros website shows a juror: question, answers, rules
 
 export const name = 'kleros-court.mjs';
 export const FORK_URL = process.env.FORK_URL || 'https://sepolia-rollup.arbitrum.io/rpc';   // the public test network, no key, read only
@@ -77,8 +78,8 @@ export function make({ rpc, rpcUrl, onChain }) {
       // Same fields, in the same order, as kleros-kit.mts and Kleros' own helper write.
       const template = JSON.stringify({
         title: question.length > 90 ? question.slice(0, 87) + '...' : question, description: evidence, question,
-        answers: options.map((title, i) => ({ id: '0x0' + (i + 1), title, description: 'Choose this if you find: ' + title })),
-        policyURI: '', category: 'Other', lang: 'en_US', version: '1.0', arbitratorAddress: NET.core, arbitratorChainID: String(NET.chainId),
+        answers: options.map((title, i) => ({ id: '0x' + (i + 1), title, description: (CASE.answers.find(a => a.title === title) || { description: 'Choose this if you find: ' + title }).description })),
+        policyURI: CASE.policyURI, frontendUrl: CASE.frontendUrl, category: 'Other', lang: 'en_US', specification: 'KIP001', version: '1.0', arbitratorAddress: NET.core, arbitratorChainID: String(NET.chainId),
       });
       const fee = BigInt(await rpc('eth_call', [{ to: NET.core, data: SEL.arbitrationCost + encode([{ t: 'bytes', v: extraData }]) }, 'latest']));
       const rc = await onChain(from, addr, C.encodeFunctionData('appeal', [company, extraData, template]), fee);
