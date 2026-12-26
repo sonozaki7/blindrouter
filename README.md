@@ -22,6 +22,10 @@
 </tr>
 </table>
 
+## The website
+
+[blindrouter.qolso.com](https://blindrouter.qolso.com) works like the AI router you know: pick a model, chat, see the bill. Two columns are new: the router's **deposit** and its **record**. Next to every answer stand the bytes the router saw and the receipt. Pick Cedar to be cheated and paid back. **Credits** go into a contract by test card, test USDC or test ETH: all of it is test money.
+
 ## How it works
 
 ![Your app and the router each hold half the key. The router signs a receipt that shows only the token count. The contract pays against it, or a jury rules.](docs/how.svg)
@@ -32,7 +36,7 @@ A **router** passes your chat to an AI company (the best-known one is OpenRouter
 
     git clone https://github.com/sonozaki7/blindrouter && cd blindrouter && npm install
     ./zktls/run.sh                # the receipt program: build it first, see zktls/README.md
-    CHEAT=Cedar node server.js    # open http://127.0.0.1:41160/ then press P and Space
+    CHEAT=Cedar node server.js    # the website: http://127.0.0.1:41160/home   the show: http://127.0.0.1:41160/ then P and Space
 
 Needs Node 22 and [Foundry](https://getfoundry.sh) (a local test chain). No account, no real money.
 
@@ -40,7 +44,9 @@ Needs Node 22 and [Foundry](https://getfoundry.sh) (a local test chain). No acco
 
 - **The AI company reads your chat.** It must, to answer. The router still sees who asks, when and how much.
 - **In this demo** one laptop plays the app and the routers, Cedar's cheating is scripted, and the money is test money. Alder can run on the real DeepSeek; the other AI companies are stand-ins.
-- **Not audited.** TLSNotary is a beta version, and no human expert has reviewed our contracts.
+- **On the website** the jury is a small program that compares the two numbers, the card is a test card no bank sees, and USDC is a play coin of our own. In the show the jury is the room, and Kleros on appeal.
+- **The AI company's own count is taken as it is.** The receipt keeps the *router* honest. Next, not built yet: your app recounts the visible tokens on your own device; a speed limit flags hidden tokens billed faster than any AI can write; a public scoreboard of tokens per byte and regular test questions makes an inflating company stand out.
+- **Not audited. TLSNotary is a beta version, and no human expert has reviewed our contracts.
 - **Heavy:** about 55 MB between app and router for one chat.
 
 ## Details
@@ -53,4 +59,4 @@ Needs Node 22 and [Foundry](https://getfoundry.sh) (a local test chain). No acco
 | [zktls/README.md](zktls/README.md) | the shared connection and its receipt |
 | [SPEC-C.md](SPEC-C.md) | the specification |
 
-**Made before the hackathon** (our own kits of 25 December): `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js`, `rude.js`, `kleros-kit.mts`. Everything else of ours was written on 26 December 2026, with AI coding agents. By others: TLSNotary, Kleros, Foundry, ethers.
+**Made before the hackathon** (our own kits of 25 December): `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js`, `rude.js`, `kleros-kit.mts`. Everything else of ours was written on 26 and 27 December 2026, with AI coding agents. By others: TLSNotary, Kleros, Foundry, ethers.

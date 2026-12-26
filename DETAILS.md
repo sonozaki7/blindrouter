@@ -56,6 +56,15 @@ Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote clos
 3. **Court.** "Did Cedar pad the bill?" The room votes. The jury sees numbers and receipts, and no chat.
 4. **Ruling.** Cedar pays back the people it overcharged.
 
+## The website
+
+`solo.js` (server) and `public/site.html`, `site.css`, `site.js` (pages): `/home`, `/models`, `/model?r=1`, `/routers`, `/chat`, `/activity`, `/credits`. Online, a visitor gets it at the front address; this laptop and the private host link get the big screen there, and `/screen` always does. It uses the same routers, notaries, receipts and contract as the show and keeps its own chats apart, so both can run at once.
+
+- Every visitor gets a contract of their own (`chain/src/Meter.sol`) with $1.00 of test credit. 1 credit dollar is 1 test coin of the local test chain.
+- Paying in: a test card (no bank, the server pays the credits in), a play USDC with the usual three wallet steps (`chain/src/CreditDesk.sol`), or test ETH counted as $1 each. The server signs for the visitor's test wallet. Paying out: the contract's own `withdraw`.
+- The jury is a stand-in: a few lines of code that get the billed and the shown number and nothing else.
+- `/home?fresh=1` forgets the account and the chats of this browser and starts anew.
+
 ## What is real and what is a stand-in
 
 | Part | In this build |
@@ -76,6 +85,8 @@ Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote clos
     node meter-test.js     # the contract refuses every wrong or out-of-order call
     node audit-test.js     # an outside auditor rebuilds the case from the chain alone, and catches lies
     ./zktls/run.sh         # one receipt made and checked, and forgeries refused
+    node site-test.js      # the website: credits in and out, an honest bill, a padded bill
+    node credit-test.js    # play USDC turns into credits, wrong payments are refused
     node public-test.js    # what a visitor could do if the show had a public web address
     node fullroom.js       # 150 phones at once
     node kleros-play.mjs   # the appeal to Kleros on a local copy of its test network
@@ -95,4 +106,4 @@ While a show is running, `node audit.js` checks it from outside: every pledge, r
 
 ## What existed before 26 December
 
-Copied from our own kits of 25 December: `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js` (the QR room and the vote), `rude.js` (a filter for rude names), `kleros-kit.mts` (reading the Kleros court). Made by others: TLSNotary, Kleros' contracts, Foundry, ethers. Everything else was written on 26 December, with AI coding agents.
+Copied from our own kits of 25 December: `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js` (the QR room and the vote), `rude.js` (a filter for rude names), `kleros-kit.mts` (reading the Kleros court). Made by others: TLSNotary, Kleros' contracts, Foundry, ethers. Everything else was written on 26 and 27 December, with AI coding agents.

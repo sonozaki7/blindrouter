@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fdfcfa">
+<meta name="description" content="An AI router that cannot read your chat and is only paid against a receipt. If it overcharges, you get your money back.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/site.css">
+<title>BlindRouter</title>
+</head>
+<body>
+<header id="bar">
+  <a class="home" href="/home" aria-label="BlindRouter, front page"><span class="logo">BlindRouter</span></a>
+  <form id="find" action="/models" role="search"><input name="q" type="search" placeholder="Search" aria-label="Search models" autocomplete="off"><kbd>/</kbd></form>
+  <nav id="nav" aria-label="Main">
+    <a href="/models">Models</a><a href="/routers">Routers</a><a href="/chat">Chat</a><a href="/activity">Activity</a><a href="https://github.com/sonozaki7/blindrouter">Docs</a>
+  </nav>
+  <a class="btn line small num" id="purse" href="/credits" title="Your credits (test money)"></a>
+  <a class="btn main small" id="top" href="/credits">Add credits</a>
+  <button id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"></button>
+</header>
+<div id="strip" hidden><a href="/chat?r=3&amp;demo=1">Cedar bills ten times too much. <b>Watch it get caught</b></a><button type="button" aria-label="Close"></button></div>
+<main id="main"></main>
+<footer id="foot">
+  <div class="wrap">
+    <div><span class="logo">BlindRouter</span><p>Demo with test money. Not audited.<br>Built at ETHChiangmai, December 2026.</p></div>
+    <div><b>Product</b><a href="/chat">Chat</a><a href="/models">Models</a><a href="/routers">Routers</a><a href="/credits">Credits</a></div>
+    <div><b>Proof</b><a href="/activity">Your receipts</a><a href="/tech.html">Under the hood</a><a href="/p">Join the live show</a></div>
+    <div><b>Code</b><a href="https://github.com/sonozaki7/blindrouter">GitHub</a><a href="https://github.com/sonozaki7/blindrouter/blob/main/THREAT-MODEL.md">What you still trust</a><a href="https://github.com/sonozaki7/blindrouter/blob/main/KLEROS.md">Appeals to Kleros</a></div>
+  </div>
+</footer>
+<script src="/site.js"></script>
+</body>
+</html>

@@ -18,7 +18,7 @@ const net = require('net'), https = require('https'), fs = require('fs'), path =
 const [NAME, PORT, PART, A, B] = process.argv.slice(2);
 const COPY = process.env.COPIES ? path.join(process.env.COPIES, NAME + (PART === 'tunnel' ? '.carried' : '.requests')) : null;
 const copy = b => { if (COPY) fs.appendFileSync(COPY, b, { mode: 0o600 }); };
-const ready = () => { if (process.send) process.send({ ready: true }); else console.log(NAME + ': on 127.0.0.1:' + PORT); };
+const ready = function () { if (process.send) process.send({ ready: true, port: this.address().port }); else console.log(NAME + ': on 127.0.0.1:' + PORT); };
 
 // ---------------------------------------------------------------- the router: no key, no certificate, no idea what a chat is
 let show = 0, carried = [];
@@ -53,15 +53,16 @@ function serverName(recs) {
 const WORDS = /[A-Za-z]{4,} [A-Za-z]{2,} [A-Za-z]{2,}/g;                          // three words in a row: what any sentence has, and scrambled bytes do not
 function searchCopies() {
   const mine = carried.filter(c => c.show === show);
-  let bytes = 0, words = 0, sample = '', sees = '';
+  let bytes = 0, words = 0, sample = '', long = '', sees = '';
   for (const c of mine) {
     const asked = records(c.up), said = asked.concat(records(c.down)).filter(r => r.kind === 23);
     bytes += c.up.concat(c.down).reduce((a, b) => a + b.length, 0);
     for (const r of said) words += (r.data.toString('utf8').match(WORDS) || []).length;
     if (said.length) sample = said[0].data.subarray(8, 38).toString('base64url');   // the first 8 bytes are only a counter
+    if (said.length) long = Buffer.concat(said.map(r => r.data.subarray(8))).subarray(0, 240).toString('base64');
     sees = serverName(asked) || sees;
   }
-  return { show, kept: mine.length, bytes, words, sample, sees };
+  return { show, kept: mine.length, bytes, words, sample, long, sees };
 }
 
 // ---------------------------------------------------------------- the pretend AI company: the only place where the chat is words
@@ -96,6 +97,6 @@ else https.createServer({ key: fs.readFileSync(A), cert: fs.readFileSync(B), min
 // Stage cues for a router. "show": a new show starts, forget the copies of the last one. "search": go through the copies and report.
 process.on('message', m => {
   if (m.cue === 'show') { show = m.show; carried = carried.filter(c => c.show === show); }
-  if (m.cue === 'search' && PART === 'tunnel' && process.send) process.send({ nosy: searchCopies() });
+  if (m.cue === 'search' && PART === 'tunnel' && process.send) { const r = searchCopies(); if (!m.long) delete r.long; process.send({ nosy: r }); }   // long: a bigger piece of the scrambled bytes, for the website
 });
 process.on('disconnect', () => process.exit(0));

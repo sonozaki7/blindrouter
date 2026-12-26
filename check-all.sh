@@ -7,7 +7,7 @@
 # Each check starts its own copy of what it needs on its own ports and stops it again. Nothing leaves this laptop, and the real AI
 # company is never used. One exception: the Kleros check reads the public Kleros test network once, to make its local copy.
 # Ports, so that no two checks that run side by side can meet: browser walk 41160, Kleros 41180, room and sizes 41190 to 41236, zkTLS 41250,
-# contract 41301 to 41340, auditor 41440 to 41455, public address 41460 to 41511, whole shows 41520 to 41571.
+# contract 41301 to 41340, auditor 41440 to 41455, public address 41460 to 41511, whole shows 41520 to 41571, website 41620, credits 41345.
 cd "$(dirname "$0")"
 unset REAL DEEPSEEK_API_KEY
 export PATH="$HOME/.foundry/bin:$HOME/.cargo/bin:$PATH"
@@ -29,6 +29,8 @@ run "whole shows with pretend phones that try to cheat"                node test
 run "the contract refuses every wrong or out-of-order call"            node meter-test.js
 run "an outside auditor rebuilds the case from the chain alone"        node audit-test.js
 run "a visitor from a public web address can only join and ask"       node public-test.js
+run "the website: credits, an honest bill, a padded bill"                  node site-test.js
+run "play USDC turns into credits, wrong payments are refused"          node credit-test.js
 run "one receipt made and checked, forgeries refused (zkTLS)"          ./zktls/run.sh
 together
 [ -f ../B07/gallery.js ] && run "a real browser presses every button of the show"   node ../B07/gallery.js check TRIP --walk-only

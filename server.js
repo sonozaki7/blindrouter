@@ -51,6 +51,7 @@ const { ethers } = require('ethers');
 const { startRoom } = require('./roomkit');
 const { makeCourt } = require('./court');
 const { isRude } = require('./rude');
+const makeSolo = require('./solo');                                             // the website's chat for one visitor
 
 const PORT = Number(process.env.PORT || 41160);
 const CHAIN_PORT = Number(process.env.CHAIN_PORT || PORT + 1);
@@ -94,6 +95,7 @@ const METER = JSON.parse(fs.readFileSync(path.join(__dirname, 'chain/Meter.json'
 const I = new ethers.Interface(METER.abi);
 const events = (rc, name) => rc.logs.map(l => { try { const e = I.parseLog(l); return e && e.name === name ? e.args.toObject() : null; } catch (e) { return null; } }).filter(Boolean);
 const seen = (rc, name) => events(rc, name)[0] || null;
+let era = 0;                                                                    // counts the starts of the test chain
 let anvil = null, acct = [], meterAddr = null, meterBlock = 0, rpcId = 0;
 let K = null;                                                                  // the Kleros second look, when COURT is set
 const APP = () => acct[1], ROUTER = pid => acct[2 + pid], HELPER = () => acct[0], VOTE = () => acct[2];   // who signs what: 0 does what anyone may do, 1 the app, 2 the room's vote, 3..5 the three routers
@@ -145,7 +147,7 @@ async function startChain() {
       await sleep(100);
     }
   }
-  acct = await rpc('eth_accounts');
+  acct = await rpc('eth_accounts'); era++;
   if (mod) { K = mod.make({ rpc, rpcUrl: RPC, onChain }); await K.check(); }
 }
 async function deploy() {
@@ -365,6 +367,9 @@ function publish() {
 function tell(chat) { if (chat.person) room.tell(chat.person); }
 
 const REAL_MAX = Number(process.env.REAL_MAX || 150); let realUsed = 0;         // how many chats may go to the real AI from one start to the next. Each is at most 160 letters in and 90 tokens out
+// The website (front page, routes, chat, receipts) uses the same routers, notaries and chain as the show, and keeps its own chats apart.
+const solo = makeSolo({ ethers, PROVIDERS, I, METER, HOLD, PRICE, REAL_HOST, zktls: ZKTLS, pick, clean, eth, seen, sleep, kids, newLabel, pledgeText, bodyFor, wordsOf, deliver, onChain, rpc, era: () => era,
+  APP: () => APP(), ROUTER: pid => ROUTER(pid), HELPER: () => HELPER(), VOTE: () => VOTE(), ready: () => !!(S && meterAddr && acct.length), realMax: REAL_MAX, realUsed: () => realUsed, countReal: () => { realUsed++; } });
 // ---- one question: hold the money, send the chat, keep the receipt
 async function ask(who, text, pid) {
   if (S.step !== 'ask' || !S.ready || S.chats.has(who.id)) return;
@@ -627,6 +632,7 @@ const app = {
   },
   http(r, req, res, url, h) {
     const p = url.pathname;
+    if (solo.http(req, res, url, h)) return true;
     // What a stranger needs to check the case: where the chain is, whose keys to expect, and the receipt of every billed chat.
     // (A receipt shows the label and the bill, no word of the chat. The receipt of a chat that was not billed stays with the app.)
     if (req.method === 'GET' && p === '/api/case') {
@@ -662,7 +668,7 @@ const app = {
   await startChain();
   await startCompanies();
   newShow();
-  startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public') });
+  startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public'), frontPage: 'site.html', pages: Object.fromEntries(['/home', '/models', '/chat', '/routers', '/activity', '/credits', '/model'].map(p => [p, 'site.html'])) });
   await reset();
   const real = PROVIDERS.find(p => p.real);
   console.log(NAME + ' is ready. Big screen: http://127.0.0.1:' + PORT + '/   Local test chain: ' + RPC + '   Contract: ' + meterAddr +

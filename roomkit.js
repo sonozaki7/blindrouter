@@ -334,7 +334,9 @@ function startRoom(opts = {}) {
     const local = isLocalReq(req);
     const ctx = { local, host: local || url.searchParams.get('host') === hostCode || req.headers['x-host-code'] === hostCode };
     if (req.method === 'GET') {
+      if (p === '/' && opts.frontPage && !ctx.host) return sendFile(res, opts.frontPage);   // a visitor gets the website, this laptop and the host link the big screen
       if (p === '/' || p === '/screen') return sendFile(res, 'screen.html');
+      if (opts.pages && opts.pages[p]) return sendFile(res, opts.pages[p]);
       if (p === '/p' || p === '/phone' || p === '/join') return sendFile(res, 'phone.html');
       if (p === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
       if (p === '/api/info') { const i = info(); if (!local) { delete i.addresses; delete i.rssMb; } return sendJson(res, i); }   // a visitor need not know this laptop's other addresses
