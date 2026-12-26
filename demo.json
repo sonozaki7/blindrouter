@@ -1,0 +1,282 @@
+{
+ "id": "TRIP",
+ "name": "Trip",
+ "oneLine": "Your app locks each chat so the AI router in the middle cannot read it; a hidden tripwire inside catches the AI company behind the router if it keeps the chat, and a jury gives you a share of the router's deposit.",
+ "start": "KEEPER=Cedar node server.js",
+ "url": "http://127.0.0.1:41160",
+ "port": 41160,
+ "test": "node test.js",
+ "walk": [
+  {
+   "open": "big",
+   "url": "/",
+   "as": "screen"
+  },
+  {
+   "click": "#reset"
+  },
+  {
+   "expect": [
+    "Three AI routers. None can read your chat",
+    "Alder",
+    "Birch",
+    "Cedar",
+    "Nobody yet"
+   ]
+  },
+  {
+   "open": "phone",
+   "link": "/p",
+   "from": "screen",
+   "as": "ann"
+  },
+  {
+   "type": "#name",
+   "text": "Ann",
+   "enter": true
+  },
+  {
+   "expect": "Ask an AI something private"
+  },
+  {
+   "photo": "form"
+  },
+  {
+   "type": "#ask",
+   "text": "My salary is 90k, is that low?"
+  },
+  {
+   "click": "[data-p='3']"
+  },
+  {
+   "expect": [
+    "cannot read this chat",
+    "a hidden one-time link",
+    "sealed on the test chain",
+    "receipt signed by Cedar (zkTLS)",
+    "tokens billed blind"
+   ],
+   "within": 15
+  },
+  {
+   "photo": "asked"
+  },
+  {
+   "open": "phone",
+   "url": "/p?as=Ben",
+   "as": "ben"
+  },
+  {
+   "click": "[data-p='2']"
+  },
+  {
+   "expect": [
+    "cannot read this chat",
+    "Birch opened the link while it was answering"
+   ],
+   "within": 15
+  },
+  {
+   "on": "screen",
+   "expect": "Ann",
+   "in": "[data-card='Cedar']"
+  },
+  {
+   "expect": [
+    "Ben",
+    "while answering: allowed"
+   ],
+   "in": "[data-card='Birch']"
+  },
+  {
+   "click": "#bots"
+  },
+  {
+   "expect": [
+    "Lena",
+    "Omar"
+   ],
+   "within": 15
+  },
+  {
+   "click": "#reset"
+  },
+  {
+   "expect": "Start over and lose this round? Press R again."
+  },
+  {
+   "wait": 4
+  },
+  {
+   "expect": [
+    "Ann",
+    "Omar"
+   ],
+   "in": "[data-card='Cedar']"
+  },
+  {
+   "wait": 1
+  },
+  {
+   "photo": "ask"
+  },
+  {
+   "click": "#next"
+  },
+  {
+   "expect": [
+    "The AI behind Cedar kept your chats",
+    "hidden one-time link",
+    "Ann"
+   ],
+   "within": 20
+  },
+  {
+   "on": "ann",
+   "expect": [
+    "The AI behind Cedar kept your chat",
+    "Proof accepted by the contract",
+    "on this phone"
+   ],
+   "within": 30
+  },
+  {
+   "photo": "caught"
+  },
+  {
+   "on": "ben",
+   "expect": "Your tripwire is quiet"
+  },
+  {
+   "on": "screen",
+   "expect": [
+    "2 proofs checked",
+    "Its AI kept 2 chats",
+    "delivered with zkTLS",
+    "tokens billed blind"
+   ],
+   "within": 20
+  },
+  {
+   "wait": 1
+  },
+  {
+   "photo": "night"
+  },
+  {
+   "click": "#next"
+  },
+  {
+   "expect": [
+    "Did Cedar break its promise",
+    "You are the jury",
+    "0 chats shown to the jury",
+    "safety scanner",
+    "deliveries to cedar-ai.test signed by Cedar itself"
+   ],
+   "within": 10
+  },
+  {
+   "on": "ann",
+   "expect": [
+    "You are the jury",
+    "2 proofs checked by the contract"
+   ]
+  },
+  {
+   "photo": "vote"
+  },
+  {
+   "click": "[data-opt='0']"
+  },
+  {
+   "expect": "Your vote is in"
+  },
+  {
+   "on": "ben",
+   "click": "[data-opt='0']"
+  },
+  {
+   "expect": "Your vote is in"
+  },
+  {
+   "on": "screen",
+   "expect": "2 of 2 voted"
+  },
+  {
+   "wait": 1
+  },
+  {
+   "photo": "jury"
+  },
+  {
+   "click": "#next"
+  },
+  {
+   "expect": [
+    "Cedar pays the people its AI read",
+    "0.25 test ETH each to 2 people",
+    "0.5 burned",
+    "Promise broken"
+   ],
+   "within": 10
+  },
+  {
+   "wait": 1
+  },
+  {
+   "photo": "paid"
+  },
+  {
+   "on": "ann",
+   "expect": [
+    "+0.25 test ETH",
+    "The jury never saw your chat"
+   ]
+  },
+  {
+   "photo": "paid"
+  },
+  {
+   "on": "ben",
+   "expect": [
+    "Cedar broke its promise",
+    "Birch has kept its promise so far"
+   ]
+  },
+  {
+   "open": "big",
+   "url": "/tech.html",
+   "as": "tech"
+  },
+  {
+   "expect": [
+    "The chain of evidence",
+    "TLSNotary proofs",
+    "checked by maths",
+    "One caught chat, as the chain sees it",
+    "never on the chain",
+    "Still trusted in this demo"
+   ],
+   "within": 10
+  },
+  {
+   "expect": "broke",
+   "in": "#links"
+  },
+  {
+   "wait": 1
+  },
+  {
+   "photo": "tech"
+  },
+  {
+   "on": "screen",
+   "click": "#next"
+  },
+  {
+   "expect": "Three AI routers. None can read your chat",
+   "within": 10
+  }
+ ]
+}

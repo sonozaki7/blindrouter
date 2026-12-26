@@ -1,0 +1,22 @@
+[package]
+name = "trip-zktls"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+tlsn = { path = "../tlsn-src/crates/tlsn" }
+anyhow = "1.0"
+bincode = "1.3"
+chrono = "0.4"
+clap = { version = "4.5", features = ["derive"] }
+futures = "0.3"
+hex = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1.1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["full"] }
+k256 = { version = "0.13", features = ["ecdsa"] }
+tokio = { version = "1.38", features = ["rt", "rt-multi-thread", "macros", "net", "fs", "io-util"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+
+[workspace]
