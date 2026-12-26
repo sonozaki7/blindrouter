@@ -14,6 +14,7 @@
     eyeoff: '<path d="M17.900 17.900A10 10 0 0 1 12 20c-7 0-11-8-11-8a18.500 18.500 0 0 1 5.100-5.900M9.900 4.200A9 9 0 0 1 12 4c7 0 11 8 11 8a18.500 18.500 0 0 1-2.200 3.200M1 1l22 22"/>',
     coins: '<circle cx="8" cy="8" r="6"/><path d="M18.100 10.400A6 6 0 1 1 10.300 18M7 6h1v4"/>', eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
     card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>', dollar: '<circle cx="12" cy="12" r="10"/><path d="M15.500 8.500c-.6-1-1.800-1.500-3.500-1.500-2 0-3.300.9-3.300 2.400 0 3.400 7 1.500 7 5 0 1.600-1.500 2.600-3.700 2.600-1.900 0-3.300-.7-3.800-1.900M12 5v14"/>',
+    chip: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/><path d="m9 12 2 2 4-4"/>', hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5V4a2 2 0 0 0-4 0v7V6a2 2 0 0 0-4 0v8M18 8a2 2 0 0 1 4 0v6a8 8 0 0 1-8 8h-2c-2.800 0-4.500-.9-6-2.300l-3.600-3.600a2 2 0 0 1 2.800-2.800L7 15"/>',
     gem: '<path d="M12 2 5 12.500 12 16l7-3.500zM5 15.500 12 22l7-6.500L12 19z"/>', play: '<path d="M7 4v16l13-8z"/>', wallet: '<path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16.500 14h.01"/>'
   };
   function el(tag, cls, kids) { var e = document.createElement(tag); if (cls) e.className = cls; [].concat(kids == null ? [] : kids).forEach(function (k) { if (k != null && k !== false) e.appendChild(typeof k === 'object' ? k : document.createTextNode(String(k))); }); return e; }
@@ -55,6 +56,20 @@
   }
   var behind = function (r) { return r.real ? 'DeepSeek, real AI' : 'demo AI'; };
   function kind(r) { return r.real ? el('span', 'tag ok', 'real AI') : r.cheats ? el('span', 'tag bad', 'cheats on purpose') : null; }
+  // Who can read the chat at the AI company: the same words on every page.
+  var LEVEL = { 1: ['eye', 'AI company reads your chat', 'It must read your chat to answer, and nothing stops it from keeping it.'], 2: ['hand', 'AI company promises not to keep it', 'A promise, not a proof.'],
+    3: ['chip', 'Sealed chip, proof checked first', 'Your browser checked the chip\'s signed statement before a word was sent. The chip is a stand-in: our server signs in its place.'] };
+  function level(n) { var l = LEVEL[n]; return l ? tip(el('span', 'lvl l' + n, [ic(l[0]), l[1], n === 3 ? el('small', '', 'stand-in chip') : null]), l[2]) : null; }
+  // Level 3: this browser picks a random number, gets the chip's statement for it, and checks it. Only then the chat is sent.
+  function proof(r, swap) {
+    if (r.level !== 3) return Promise.resolve({ ok: true });
+    if (!window.crypto || !crypto.subtle) return Promise.resolve({ ok: true, why: 'This browser cannot check here. The server does it before sending.' });
+    var a = new Uint8Array(16), nonce = ''; crypto.getRandomValues(a); a.forEach(function (b) { nonce += ('0' + b.toString(16)).slice(-2); });
+    return Promise.all([web('GET', '/api/routes'), web('GET', '/api/sealed?route=' + r.id + '&nonce=' + nonce + (swap ? '&swap=1' : ''))]).then(function (x) {
+      var now = x[0].routes.filter(function (q) { return q.id === r.id; })[0];
+      return window.sealedCheck(x[1].statement, Object.assign({ nonce: nonce }, now.chip)).then(function (v) { return { ok: v.ok, why: v.why, statement: x[1].statement }; });
+    });
+  }
   function av(r, big) { return el('span', 'av p' + r.id + (big ? ' big' : ''), r.name.charAt(0)); }
   var perM = function () { return usd(Number(info.price) * 1e6) + ' per 1M tokens'; };
 
@@ -131,7 +146,7 @@
     // who can read what
     var see = function (yes, t) { return el('td', yes ? 'yes' : 'no', el('span', '', [ic(yes ? 'eye' : 'eyeoff'), t || (yes ? 'Sees it' : 'Cannot')])); }, line = function (t, a) { var h = el('th', '', t); h.scope = 'row'; return el('tr', '', [h].concat(a.map(function (y) { return see(y); }))); };
     var grid = el('tbody', '', [line('What you ask', [1, 0, 1]), line('What the AI answers', [1, 0, 1]), line('When, and how much', [1, 1, 1])]);
-    part('tint', [el('h2', 'h', 'Who can read your chat?'), el('div', 'who-sees', table('', ['', 'You', 'Router', 'AI company'], grid)), el('p', 'big', ['The router is blind. The AI company is not: ', el('b', '', 'it must read your chat to answer.')])]);
+    part('tint', [el('h2', 'h', 'Who can read your chat?'), el('div', 'who-sees', table('', ['', 'You', 'Router', 'AI company'], grid)), el('p', 'big', ['The router is blind. The AI company is not: ', el('b', '', 'it must read your chat to answer.'), ' A sealed chip would close that gap. ', link('', '/model?r=2', 'Birch shows the check'), ', with a stand-in chip.'])]);
     // what happens to a cheater
     var stop = function (n, i, b, t, cls) { return el('li', cls || '', [el('span', 'dot', ic(i)), el('b', '', b), el('span', '', t)]); };
     part('', [el('h2', 'h', 'What if the router cheats?'), el('p', 'sub', 'It put down a deposit first. That is what it loses.'),
@@ -141,8 +156,8 @@
       el('p', 'fine', ['Kleros here is its real court program on our own copy of its test network, in the live show and for the agent below. The juror is our test account. In a normal chat on this website a small program plays the jury. ', 'We also took one test case through Kleros\' public test court: ', link('', RULED, 'its program told our contract "Overcharged"'), ', and the deposit moved. The juror there was our test account too. ', link('', CASE, 'A second test case'), ' is in Kleros\' Agentic Commerce Court, made for disputes between AI agents. Its juror is not ours.']), link('btn line', '/agent', [ic('play'), 'Watch an agent catch one'])]);
     // today and next
     part('tint', [el('h2', 'h', 'What works, and what comes next'), el('div', 'plan', [
-      el('div', 'now', [el('h3', '', 'Works today'), items('check', ['Chats the router cannot read', 'A signed receipt, no words in it', 'Money back for a padded bill', 'Appeal to Kleros in the live show'])]),
-      el('div', 'next', [el('h3', '', 'Next, not built yet'), items('plus', ['Open network: anyone can join as a router with a deposit', 'Your app recounts, to catch an AI company that miscounts', 'The winner of an appeal gets the jury fee back', 'One case for a whole day of disputes'])])]),
+      el('div', 'now', [el('h3', '', 'Works today'), items('check', ['Chats the router cannot read', 'A signed receipt, no words in it', 'Money back for a padded bill', 'Appeal to Kleros in the live show', 'The check of a sealed chip\'s proof (stand-in chip)'])]),
+      el('div', 'next', [el('h3', '', 'Next, not built yet'), items('plus', ['Open network: anyone can join as a router with a deposit', 'An AI company in a real sealed chip, so nobody can read your chat', 'Your app recounts, to catch an AI company that miscounts', 'The winner of an appeal gets the jury fee back', 'One case for a whole day of disputes'])])]),
       el('p', 'fine', 'This is a demo: test money, example routers, scripted cheating, a test wallet that this website holds for you. Not audited.')]);
     part('ink', [el('div', '', [el('h2', '', 'Don\'t trust us. Read the code.'), el('p', '', 'Open source, MIT licence. Run the receipt checker yourself.')]), el('div', 'acts', [link('btn main', GIT, ['Open the code', ic('right')]), link('btn ghost', GIT + '/blob/main/THREAT-MODEL.md', 'Who could cheat'), link('btn ghost', '/tech.html', 'Under the hood')])]);
     main.appendChild(w);
@@ -169,6 +184,7 @@
         c.box = el('div', 'card pad run p' + x.route.id, [el('div', 'who', [av(x.route), el('div', '', [el('b', '', x.question), el('small', '', 'through ' + x.route.name + (x.route.cheats ? ', cheats on purpose' : ''))])]), c.bars, c.path]); board.appendChild(c.box);
         text = 'Asked';
       }
+      if (kind === 'sealed') text = [text.split(' (')[0], el('small', '', 'A stand-in chip: our server signs in its place')];
       if (kind === 'receipt') { c.bars.appendChild(bar('Receipt', x.used, x.used, 'fair')); text = 'Receipt read'; }
       if (kind === 'match' || kind === 'over') { c.bars.textContent = ''; c.bars.appendChild(bar('Receipt', x.used, x.billed, 'fair')); c.bars.appendChild(bar('Bill', x.billed, x.billed, kind === 'over' ? 'much' : 'fair')); text = kind === 'match' ? 'The bill matches the receipt' : x.used ? 'The bill is ' + Math.round(x.billed / x.used * 10) / 10 + ' times the receipt' : 'The receipt shows no count'; }
       if (kind === 'jury' && !x.kleros) judge.textContent = 'Another small program plays the jury: the copy of the Kleros court is not available right now.';
@@ -193,7 +209,7 @@
   function models() {
     document.title = 'Models - BlindRouter';
     main.appendChild(el('div', 'wrap desk', [el('div', 'head', el('div', '', [el('h1', 'title', 'Models'), el('p', '', 'The AI that answers, and the example router that carries your chat to it.')])), el('div', 'three', info.routes.map(function (r) {
-      return link('item p' + r.id, '/model?r=' + r.id, [av(r, true), el('b', '', model(r).name), el('span', 'thru', ['through ' + r.name, r.cheats || r.real ? kind(r) : el('span', 'tag', 'honest')]), el('span', 'num', perM()), record(r)]);
+      return link('item p' + r.id, '/model?r=' + r.id, [av(r, true), el('b', '', model(r).name), el('span', 'thru', ['through ' + r.name, r.cheats || r.real ? kind(r) : el('span', 'tag', 'honest')]), level(r.level), el('span', 'num', perM()), record(r)]);
     }))]));
   }
   function oneModel() {
@@ -204,7 +220,22 @@
       el('div', 'slug', ['example router', kind(r), record(r)]), el('p', '', m.say),
       el('div', 'five num', [box('Price per 1M tokens', usd(Number(info.price) * 1e6)), box('Router\'s deposit', usd(info.deposit)), box('Held per chat', usd(info.hold)), x.receipts ? box('Receipt made in', (x.sec / x.receipts).toFixed(1) + ' s') : null]),
       el('h3', '', 'What the router sees'), el('div', 'sees', [el('div', 'card pad no', [el('b', '', 'Never'), el('ul', '', [li('eyeoff', 'What you ask'), li('eyeoff', 'What the AI answers')])]), el('div', 'card pad yes', [el('b', '', 'Always'), el('ul', '', [li('eye', 'That you asked, and when'), li('eye', 'Which AI company, and how many tokens')])])]),
-      el('details', '', [el('summary', '', 'The key that signs its receipts'), key])]));
+      el('h3', '', 'Who else can read it'), el('p', '', level(r.level)),
+      r.level === 3 ? sealedPart(r) : null, el('details', '', [el('summary', '', 'The key that signs its receipts'), key])]));
+  }
+  function sealedPart(r) {
+    var out = el('div', 'proof'), raw = el('pre'), more = el('details', '', [el('summary', '', 'The signed statement'), raw]); more.hidden = true;
+    function go(swap) {
+      return function () {
+        proof(r, swap).then(function (v) {
+          out.textContent = ''; out.appendChild(el('div', 'verdict ' + (v.ok ? 'ok' : 'bad'), [ic(v.ok ? 'check' : 'alert'), v.ok ? v.why || 'Proof is good: signed by the chip, the published program, this connection, just now. The chat may go.' : 'Refused, nothing is sent: ' + v.why + '.']));
+          if (v.statement) { raw.textContent = JSON.stringify(v.statement, null, 1); more.hidden = false; }
+        }).catch(function () { out.textContent = 'No connection to the server. Try again.'; });
+      };
+    }
+    return el('div', 'card pad sealed', [el('p', '', 'A sealed chip is a computer part that even its owner cannot look into. It signs which program runs inside, and your browser checks that before sending.'),
+      el('div', 'acts', [button('btn line small', [ic('chip'), 'Check the proof'], go(false)), button('btn line small', [ic('alert'), 'Swap the program'], go(true))]), out, more,
+      el('p', 'fine', ['Stand-in chip: our server signs in its place, so this shows the check, not a real chip. ', link('', GIT + '/blob/main/sealed.js', 'The code')])]);
   }
   function lost() { document.title = 'Not found - BlindRouter'; main.appendChild(el('div', 'empty', [el('h1', 'h', 'This page does not exist'), link('btn main', '/home', 'Go to the front page')])); }
   function routers() {
@@ -295,11 +326,11 @@
     function empty() { var ideas = el('div', 'ideas'); IDEAS.forEach(function (i) { var t = [].concat(i); ideas.appendChild(button('', [t[0], t[2] ? el('small', '', t[2]) : null], function () { box.ta.value = t[1] || t[0]; box.ta.focus(); })); }); log.appendChild(el('div', 'empty', [el('h1', 'h', 'Ask, then see what the router saw'), ideas])); }
     function ask(t, r, ta) {
       oops.textContent = ''; box.go.disabled = true;
-      web('POST', '/api/chat', { route: r, text: t }).then(function (x) {
+      proof(route(r)).then(function (v) { return v.ok ? web('POST', '/api/chat', { route: r, text: t }) : { error: 'Not sent: ' + v.why + '.' }; }).then(function (x) {
         box.go.disabled = false;
         if (!x.id) { oops.textContent = x.error || 'That did not go through. Try again.'; if (x.credits) oops.appendChild(link('', '/credits', ' Add credits')); return; }
         if (ta) ta.value = '';
-        var c = { id: x.id, at: Date.now(), route: r, name: route(r).name, real: route(r).real, text: t, state: 'waiting' };
+        var c = { id: x.id, at: Date.now(), route: r, name: route(r).name, real: route(r).real, level: route(r).level, text: t, state: 'waiting' };
         put(c); here.push(c); shown = c.id; draw(); follow(c.id);
       }).catch(function () { box.go.disabled = false; oops.textContent = 'No connection to the server. Try again.'; });
     }
@@ -327,7 +358,7 @@
       log.textContent = ''; if (!here.length) empty();
       here.forEach(function (c) {
         var t = el('div', 'turn' + (c.id === shown ? ' sel' : ''), el('div', 'q', c.text)), who = av({ id: c.route, name: c.name });
-        if (c.answer) t.appendChild(el('div', 'a', [who, el('div', '', [el('div', 'by', [el('b', '', c.name), c.real ? ' → DeepSeek, real AI' : ' → demo AI']), el('div', 'say', c.answer)])]));
+        if (c.answer) t.appendChild(el('div', 'a', [who, el('div', '', [el('div', 'by', [el('b', '', c.name), c.real ? ' → DeepSeek, real AI' : ' → demo AI', level(c.level)]), el('div', 'say', c.answer)])]));
         else if (c.state !== 'failed') t.appendChild(el('div', 'a', [who, el('div', 'step', [el('span', 'spin'), c.state === 'waiting' ? 'Holding ' + usd(info.hold) + ' of your credits' : 'Asking through a connection ' + c.name + ' cannot open'])]));
         var p = pill(c); if (p) t.appendChild(tip(button('tag pill ' + p[0], [p[1] ? ic(p[1]) : el('span', 'spin'), p[2]], function () { shown = c.id; draw(); if (innerWidth <= 820) side.scrollIntoView({ behavior: 'smooth' }); }), 'Show its receipt'));
         log.appendChild(t);

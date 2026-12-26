@@ -36,6 +36,8 @@ Only the first has a small working demo; the others are ideas. The trick is gene
 
 In all of these the service at the end still reads the request. BlindRouter removes one reader, the middleman, and makes the bill checkable.
 
+For the reader at the end there is the **sealed chip**: a computer part that even its owner cannot look into, and that signs which program runs inside. The example router Birch shows that check: your browser refuses to send a word without a good proof. The chip is a stand-in, our own server signs in its place ([try it](https://blindrouter.qolso.com/model?r=2)).
+
 ## Run it
 
     git clone https://github.com/sonozaki7/blindrouter && cd blindrouter && npm install
@@ -46,7 +48,7 @@ In the show, **Space** goes to the next step. You are the jury too: in the Court
 
 Needs Node 22, [Foundry](https://getfoundry.sh) (a local test chain) and, for the receipt program, Rust, `openssl`, `python3`, `nc` and `jq`. No account.
 
-Demo with test money, not audited, and the AI company still reads your chat: more in [DETAILS.md](DETAILS.md) and [THREAT-MODEL.md](THREAT-MODEL.md). OpenRouter has no part in this project.
+Demo with test money, not audited, and the AI company still reads your chat (the sealed chip is a stand-in): more in [DETAILS.md](DETAILS.md) and [THREAT-MODEL.md](THREAT-MODEL.md). OpenRouter has no part in this project.
 
 | | |
 |---|---|

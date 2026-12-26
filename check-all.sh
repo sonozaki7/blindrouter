@@ -30,6 +30,7 @@ run "the contract refuses every wrong or out-of-order call"            node mete
 run "an outside auditor rebuilds the case from the chain alone"        node audit-test.js
 run "a visitor from a public web address can only join and ask"       node public-test.js
 run "the website: credits, an honest bill, a padded bill"                  node site-test.js
+run "the check of a sealed chip refuses every wrong statement"        node sealed-test.js
 run "play USDC turns into credits, wrong payments are refused"          node credit-test.js
 run "one receipt made and checked, forgeries refused (zkTLS)"          ./zktls/run.sh
 together

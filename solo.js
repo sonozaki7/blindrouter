@@ -128,6 +128,13 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   async function play(c, a) { const leave = x.kleros ? await x.kleros.enter() : () => {}; try { await steps(c, a, leave); } finally { leave(); } }
   async function steps(c, a, leave) {
     const p = PROVIDERS[c.pid - 1], padded = p === cheat();
+    // 0. an AI company in a sealed chip: the chip's statement is checked first. No good proof, no money held and no word sent
+    const chip = x.chipOf(p);
+    if (chip) {
+      const nonce = random(), st = chip.statement(nonce, c.swap), r = x.sealed.check(st, Object.assign({ nonce }, chip.expect));
+      c.sealed = { ok: r.ok, why: r.why, statement: st };
+      if (!r.ok) { c.state = 'failed'; c.failed = 'Not sent: ' + r.why + '.'; return; }
+    }
     // 1. the router's deposit lies in the visitor's contract, and a little of the credits is held, before a byte is sent
     await a.ready; await fill(); c.contract = a.contract;
     const call = (from, fn, args) => write(a, from, fn, args);
@@ -225,7 +232,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     if (p.real) x.real.take(a.key);
     recent.push(now);
     for (const [id, c] of chats) if (now - c.at > KEEP_MS || chats.size >= KEEP_MAX) chats.delete(id);   // the oldest first
-    const c = { id: random(), key: a.key, at: now, pid: p.id, real: !!p.real, text, state: 'waiting', tx: {} };
+    const c = { id: random(), key: a.key, at: now, pid: p.id, real: !!p.real, level: x.levelOf(p), swap: body.swap === true, text, state: 'waiting', tx: {} };
     chats.set(c.id, c);
     let inside = false; c.leave = () => { if (!inside) return; inside = false; running--; const next = line.shift(); if (next) next(); };
     const go = async () => {
@@ -241,11 +248,11 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     return { id: c.id, key: a.key };
   }
 
-  const view = c => ({ id: c.id, at: c.at, route: c.pid, name: PROVIDERS[c.pid - 1].name, real: c.real, text: c.text, state: c.state, answer: c.answer || null, saw: c.saw || null, tokens: c.tokens || null, billed: c.billed || null,
+  const view = c => ({ id: c.id, at: c.at, route: c.pid, name: PROVIDERS[c.pid - 1].name, real: c.real, level: c.level, sealed: c.sealed || null, text: c.text, state: c.state, answer: c.answer || null, saw: c.saw || null, tokens: c.tokens || null, billed: c.billed || null,
     paid: c.paid == null ? null : c.paid, cost: c.cost || null, receipt: c.receipt || null, refund: c.refund || null, share: c.share || null, burned: c.burned || null, contract: c.contract || null, tx: c.tx, kleros: c.kleros || null, failed: c.failed || null });
   const routes = () => ({
     price: usd(PRICE), hold: usd(HOLD), deposit: usd(BOND), start: START, topMax: TOP_MAX, ready: x.ready(), receipts: x.zktls,
-    routes: PROVIDERS.map(p => ({ id: p.id, name: p.name, real: !!p.real, host: p.ai.host, cheats: p === cheat(), up: p.notaryUp, left: p.real ? realLeft() : undefined, key: p.notaryKey, record: record[p.id] })),
+    routes: PROVIDERS.map(p => ({ id: p.id, name: p.name, real: !!p.real, host: p.ai.host, cheats: p === cheat(), level: x.levelOf(p), chip: x.chipOf(p) ? x.chipOf(p).expect : undefined, up: p.notaryUp, left: p.real ? realLeft() : undefined, key: p.notaryKey, record: record[p.id] })),
   });
 
   return {
@@ -253,6 +260,11 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
       const p = url.pathname, key = String(req.headers['x-account'] || ''), post = req.method === 'POST', get = req.method === 'GET';
       const slow = (job, a) => { if (a.busy) return h.json(res, { error: 'One payment at a time.' }, 429); a.busy = true; job().then(more => h.json(res, Object.assign(accountView(a), more)), e => { console.error('a website payment failed: ' + e.message.slice(0, 120)); h.json(res, { error: 'That did not go through. Nothing was taken.' }, 500); }).finally(() => { a.busy = false; }); };
       if (get && p === '/api/routes') { h.json(res, routes()); return true; }
+      if (get && p === '/api/sealed') {                                             // the stand-in chip answers: a fresh signed statement for the number the asker picked. swap=1: as if somebody had changed the program
+        const q = PROVIDERS.find(r => r.id === Number(url.searchParams.get('route'))), chip = q && x.chipOf(q), nonce = String(url.searchParams.get('nonce') || '');
+        if (!chip || !/^[0-9a-f]{16,64}$/.test(nonce)) h.json(res, { error: 'No sealed chip here.' }, 404); else h.json(res, { statement: chip.statement(nonce, url.searchParams.get('swap') === '1') });
+        return true;
+      }
       if (get && p === '/api/account') { sameChain(); const a = known(key); h.json(res, accountView(a)); return true; }
       if (post && p === '/api/credits') {
         h.body(req, res, b => {

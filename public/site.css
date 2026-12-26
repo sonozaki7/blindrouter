@@ -120,3 +120,5 @@ tr.go { cursor:pointer; } tr.go:hover td { background:#fbf9f5; } .cut { max-widt
 .agent .links { display:flex; flex-wrap:wrap; gap:6px 22px; margin-top:10px; font-size:14px; } .agent .links a { text-underline-offset:3px; }
 .path li, .half3 { scroll-margin:80px 0 28px; } .side { scroll-margin-top:56px; }
 @media (min-width:1360px) { :root { --z:1.12; } body { zoom:1.12; } }   /* a laptop on a projector: everything one step larger */
+.lvl { display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px 7px; font-size:14.5px; font-weight:600; color:var(--mid); } .lvl.l3 { color:var(--ok); } .lvl small { font-weight:500; font-size:12.5px; color:var(--soft); border:1px solid var(--line); border-radius:5px; padding:0 5px; background:var(--panel); } .a .by .lvl { margin-left:9px; font-size:13px; }
+.sealed { margin-top:12px; } .sealed .acts { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; } .sealed .fine { margin-top:14px; } .sealed pre { overflow:auto; font-size:12px; } .sealed details { margin-top:10px; }

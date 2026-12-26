@@ -10,7 +10,7 @@
   async function buyer(web, say) {
     var base = '/api/agent';                                                      // here the Kleros court program decides. Without it: '/api', where a small program plays the jury
     async function ask(path, body) { var r = await web('POST', path, body); if (r.error) throw new Error(r.error); return r; }
-    var list = (await web('GET', '/api/routes')).routes, fair = list.filter(function (r) { return !r.real && !r.cheats; })[0], cheat = list.filter(function (r) { return r.cheats; })[0];
+    var list = (await web('GET', '/api/routes')).routes, good = list.filter(function (r) { return !r.real && !r.cheats; }), fair = good.filter(function (r) { return r.level === 3; })[0] || good[0], cheat = list.filter(function (r) { return r.cheats; })[0];
     var jobs = [{ r: fair, text: 'Find three quiet hotels near the venue' }, { r: cheat, text: 'Compare the prices of these three hotels' }].filter(function (j) { return j.r; });
     var sum = { bills: 0, objections: 0, back: 0 };
     // "agent: true" opens an account where nobody objects for the buyer. If the buyer stays silent, a padded bill is paid.
@@ -24,6 +24,7 @@
         if (Date.now() > stop) throw new Error('This took too long. Try again.');
         c = await web('GET', base + '/chat?id=' + id);
         if (c.error || c.state === 'failed') throw new Error(c.error || c.failed);
+        if (c.sealed && !seen.sealed) { seen.sealed = true; say('sealed', i, 'Sealed chip: proof checked before sending (stand-in chip)'); }
         if (c.state === 'unbilled') { say('none', i, 'No receipt came, so nothing is paid'); return; }
         if (c.receipt && !seen.receipt) { seen.receipt = true; n = used(c.receipt); say('receipt', i, 'Receipt: ' + n + ' tokens used', { used: n }); }
         if (c.billed && !seen.bill) {

@@ -87,6 +87,12 @@ The moving picture in `README.md` is one show in 24 seconds, on the big screen a
 - The jury is a stand-in: a few lines of code that get the billed and the shown number and nothing else.
 - `/home?fresh=1` forgets the account and the chats of this browser and starts anew.
 
+**Who can read the chat at the AI company** (three levels, shown on `/models` and next to every answer): Alder's AI company reads your chat (with the real DeepSeek behind it, this is simply true); Cedar's *promises* not to keep it; Birch's runs in a **sealed chip** and proves it. The chip signs a statement: which program runs inside (the SHA-256 fingerprint of `company.js`, which you can compute yourself), which connection key ends inside, when, and the random number your browser picked. The browser (`public/sealed-check.js`) and the server (`sealed.js`) check it before money is held or a word is sent. *Swap the program* on `/model?r=2` shows a refusal.
+
+What this is not: the chip is a **stand-in**. Our server signs in its place, so Birch's stand-in AI company could still read the chat. The statement is tied to the key in the AI company's certificate; the receipt names only its host. Real sealed chips are signed by their maker, and an app checks them in the same way.
+
+We checked a real sealed chip's proof from outside, in part: `node real-attestation.mjs` (needs the internet, no account) fetches the proof that NEAR AI Cloud publishes for a model server and follows its signatures up to Intel's root key. It also prints what it does *not* check, for example whether a connection really ends inside that chip. BlindRouter itself runs a stand-in chip today.
+
 **The agent** (`/agent`, or `node agent-demo.mjs [address]`): a buyer with no human. It is a small program with fixed rules, `public/agent.js`, the same file on the page and in the terminal. It opens its own account, reads the token count out of each signed receipt, and objects by `POST /api/object`. For such an account the website does not object by itself: a buyer who stays silent for 15 seconds pays the padded bill, and `site-test.js` checks that too. The website checks the signature on the receipt and signs for the agent's test wallet. The router then appeals (scripted), and the real Kleros court program decides on a local copy of its test network, on a chain of its own (`agent-court.js`, port `PORT + 12`, started when the first agent comes). The juror is our test account and the waiting time is skipped: see [KLEROS.md](KLEROS.md).
 
 ## What is real and what is a stand-in
@@ -109,6 +115,7 @@ The moving picture in `README.md` is one show in 24 seconds, on the big screen a
     node meter-test.js     # the contract refuses every wrong or out-of-order call
     node audit-test.js     # an outside auditor rebuilds the case from the chain alone, and catches lies
     ./zktls/run.sh         # one receipt made and checked, and forgeries refused
+    node sealed-test.js    # the check of a sealed chip refuses every wrong statement (one second)
     node site-test.js      # the website: credits in and out, an honest bill, a padded bill, the agent
     node credit-test.js    # play USDC turns into credits, wrong payments are refused
     node public-test.js    # what a visitor could do if the show had a public web address

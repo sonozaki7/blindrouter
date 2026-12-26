@@ -51,6 +51,7 @@ const { ethers } = require('ethers');
 const { startRoom } = require('./roomkit');
 const { makeCourt } = require('./court');
 const { isRude } = require('./rude');
+const sealed = require('./sealed');                                             // the check of a sealed chip's statement (the chip is a stand-in)
 const makeSolo = require('./solo');                                             // the website's chat for one visitor
 
 const PORT = Number(process.env.PORT || 41160);
@@ -368,8 +369,22 @@ function tell(chat) { if (chat.person) room.tell(chat.person); }
 
 const real = require('./real-budget')({ all: Number(process.env.REAL_MAX || 150), each: Number(process.env.REAL_EACH || 10), day: Number(process.env.REAL_DAY || 1000) });   // how many chats may go to the real AI. Each is at most 160 letters in and 90 tokens out
 // The website (front page, routes, chat, receipts) uses the same routers, notaries and chain as the show, and keeps its own chats apart.
+// Who can read the chat at the AI company? 1: it reads it. 2: it promises not to keep it. 3: it runs in a sealed chip, and the app checks the chip's signed statement
+// before it sends a word. The chip is a stand-in: this program signs in its place (sealed.js). A real AI company behind the router is always level 1.
+const LEVEL = { Alder: 1, Birch: 3, Cedar: 2 }, chips = {};
+const levelOf = p => p.real ? 1 : LEVEL[p.name] || 1;
+function chipOf(p) {
+  if (levelOf(p) !== 3) return null;
+  if (!chips[p.id]) {
+    const inside = { programFile: path.join(__dirname, 'company.js'), connectionKeyFingerprint: sealed.fingerprintOfCertificate(fs.readFileSync(tmp(p.ai.name) + '.crt')) };
+    const chip = sealed.makeChip(p.ai.name, inside);
+    chips[p.id] = { expect: { publicKey: chip.publicKey, program: sealed.fingerprintOfFile(inside.programFile), connectionKey: inside.connectionKeyFingerprint },
+      statement: (nonce, swap) => swap ? chip.makeStatement({ programFingerprint: sealed.sha256('a program that keeps a copy of every chat'), connectionKeyFingerprint: inside.connectionKeyFingerprint, nonce }) : chip.statement(nonce) };   // swap: what an honest chip says when somebody put another program in
+  }
+  return chips[p.id];
+}
 const shared = { ethers, PROVIDERS, I, METER, HOLD, PRICE, REAL_HOST, zktls: ZKTLS, pick, clean, eth, seen, sleep, kids, newLabel, pledgeText, bodyFor, wordsOf, deliver, onChain, rpc, era: () => era,
-  APP: () => APP(), ROUTER: pid => ROUTER(pid), HELPER: () => HELPER(), VOTE: () => VOTE(), ready: () => !!(S && meterAddr && acct.length), real, OPTIONS, question };
+  APP: () => APP(), ROUTER: pid => ROUTER(pid), HELPER: () => HELPER(), VOTE: () => VOTE(), ready: () => !!(S && meterAddr && acct.length), real, OPTIONS, question, sealed, levelOf, chipOf };
 const solo = makeSolo(shared), agents = require('./agent-court')(makeSolo, shared, PORT + 12);   // the agents' cases go to a Kleros court of their own
 // ---- one question: hold the money, send the chat, keep the receipt
 async function ask(who, text, pid) {
