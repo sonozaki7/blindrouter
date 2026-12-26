@@ -6,6 +6,12 @@
 
 Checked on a local copy of the Kleros test network, and one sample case was opened on the public one (below). The show and the play never send anything to a real network.
 
+## Why a court, and why it stays cheap
+
+- **Why:** the contract holds the money but cannot read a receipt, so somebody has to decide. If we did, we would be the judge in our own case. For a few cents, and people in different countries, no normal court works. Kleros draws jurors at random, and its own program carries out the ruling on our contract.
+- **Cheap, built (in the show):** one case is about a router and covers everybody it overcharged in that round, not one case per chat. The first decision is quick; only an appeal goes to Kleros, and whoever appeals pays the jury fee.
+- **Next, not built:** the winner gets the jury fee back from the loser's deposit; all disputed receipts of a router's day go into one case; clear cases are settled by math alone.
+
 ## Words
 
 - **Contract**: a program on a blockchain that holds money by fixed rules.

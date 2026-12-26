@@ -5,7 +5,11 @@
   </picture>
 </h1>
 
-**An AI router that cannot read your chats, and is paid only against a receipt that keeps its bill honest.**
+**BlindRouter is an AI routing service you don't have to trust. The code is open, so you can check that for yourself.**
+
+1. **The service.** Pick a route, chat, get a receipt. The router cannot read the chat, and a padded bill is paid back.
+2. **Open code is the proof.** Don't trust us: read the code and [run the checker yourself](zktls/README.md). [MIT licence](LICENSE).
+3. **The plan: an open network.** Anyone can join as a router by putting down a deposit. That is why there is a deposit, and a [court](KLEROS.md).
 
 ![A whole show in 24 seconds: big screen and one phone. A person asks, Cedar bills 310 tokens where its receipt says 31, the phone objects, the room votes, the money comes back.](docs/show.gif)
 
@@ -60,3 +64,5 @@ Needs Node 22 and [Foundry](https://getfoundry.sh) (a local test chain). No acco
 | [SPEC-C.md](SPEC-C.md) | the specification |
 
 **Made before the hackathon** (our own kits of 25 December): `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js`, `rude.js`, `kleros-kit.mts`. Everything else of ours was written on 26 and 27 December 2026, with AI coding agents. By others: TLSNotary, Kleros, Foundry, ethers.
+
+Open source, [MIT licence](LICENSE). Code by others (TLSNotary, Kleros, Foundry, ethers, and the QR code maker of Project Nayuki in `qr.js`) keeps its own licence.
