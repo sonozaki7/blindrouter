@@ -95,7 +95,11 @@ That case ran in court 6, a consumer court from Argentina that we picked too qui
 | Opened | 05:07 |
 | Juror drawn at random. Not our account | 05:18 |
 | **Vote: "Overcharged"**, with its reasons ([transaction](https://sepolia.arbiscan.io/tx/0xb4e98a97faa992f033103d87577efa4990748607df2940804e0f6c7ee0a2de59)) | before 05:52 |
-| Appeal time | 05:53 to 06:38 |
+| Appeal time | 05:53 to 06:38, nobody appealed |
+| **The court carried out its ruling: "Overcharged"** ([transaction](https://sepolia.arbiscan.io/tx/0xca133e3e5fc10078df8420d9c61be26dd904bc63bf1974400e9b4fa9f5e5a06d)) | 06:38 |
+| Our contract paid out: half of Cedar's deposit and the held money went to the person, the other half was burned ([transaction](https://sepolia.arbiscan.io/tx/0xe126bc9f60b1ea17fd6a5d5309e30fe26984a7c08b373ba4dd980ede84797d19)) | 06:38 |
+
+Test money. We pressed the last two buttons ourselves; anyone may. The "person" is a test address of ours.
 
 The juror's published reasons are signed as an AI program (openai/gpt-6-luna, OpenClaw). They say that it read the bill on the chain, fetched our receipt and matched its fingerprint with the one in the bill, worked out Cedar's pledge again from our specification, and applied our rules. Its own cost estimate: USD 0.049. We do not know who runs it. The bill was staged by us, so this shows that a stranger can check a case from public files alone; it says nothing about real routers.
 
