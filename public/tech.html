@@ -45,17 +45,17 @@
 </style>
 </head>
 <body>
-<header><h1><span id="name"><span class="logo">BlindRouter</span></span> <span>under the hood</span></h1><div id="where" class="mono"></div></header>
+<header><a href="/home" style="color:var(--soft);font-size:.85rem">← BlindRouter</a><h1><span id="name"><span class="logo">BlindRouter</span></span> <span>under the hood</span></h1><span style="color:var(--soft);font-size:.85rem">Alder, Birch and Cedar are example routers.</span><div id="where" class="mono"></div></header>
 <div class="grid">
   <section class="panel" aria-label="The seven steps"><h2>From promise to payout</h2><div id="links"></div></section>
   <div class="stack">
     <section class="panel"><h2>One chat and its receipt</h2><div id="sample"></div></section>
     <section class="panel"><h2>What each router could see</h2><div id="routers"></div></section>
-    <section class="panel"><h2>Still trusted</h2><ul id="trust"></ul><p class="plain">The contract cannot read a receipt. Only its fingerprint is on the chain. That is why there is a jury, and an auditor (node audit.js).</p></section>
+    <section class="panel"><h2>Still trusted</h2><ul id="trust"></ul><p class="plain">The contract cannot read a receipt: it holds only a fingerprint (hash). That is why there is a jury, and an auditor.</p></section>
     <section class="panel"><h2>Do not trust this screen</h2><div class="run">
-      <code>node audit.js</code><span>rebuilds the case from the chain alone and checks every receipt itself</span>
+      <code>node audit.js</code><span>rebuilds the case from the chain and the public receipt files, and checks every receipt itself</span>
       <code>node meter-test.js</code><span>every wrong or out-of-order call the contract must refuse</span>
-      <code>node test.js</code><span>whole shows with pretend phones that try to cheat, and a search of every byte the routers carried</span>
+      <code>node test.js</code><span>whole shows with cheating pretend phones, and a search of every byte the routers carried</span>
     </div></section>
   </div>
 </div>
@@ -85,29 +85,29 @@
     if (t.name !== 'BlindRouter') $('name').textContent = t.name;
     $('where').textContent = 'show ' + t.show + ' · ' + t.step + ' · local test chain ' + t.rpc.replace('http://', '') + ' · contract ' + short(t.contract);
     var c = t.counts, L = t.ledger, z = t.zktls, box = $('links'); box.textContent = '';
-    box.appendChild(link(1, 'Promise', 'Each router locks ' + Number(t.bond) + ' test ETH and pledges: we cannot read your chat, and we are paid only against its receipt. The pledge names its AI company and the key that signs its receipts.',
+    box.appendChild(link(1, 'Promise', 'Each router locks ' + Number(t.bond) + ' test ETH and pledges: we cannot read your chat, and are paid only against its receipt. The pledge names its AI company and its signing key.',
       'chain', (L.pledge || {}).n || 0, 'deposits', [['last pledge', L.pledge]], !!L.pledge));
-    box.appendChild(link(2, 'Tab', 'Before a chat is sent, ' + Number(t.hold) + ' test ETH is held for it in the contract, not by the router. A token costs ' + Number(t.price).toFixed(6) + ' test ETH.',
+    box.appendChild(link(2, 'Tab', 'Before a chat is sent, the contract, not the router, holds ' + Number(t.hold) + ' test ETH for it. A token (a piece of a word) costs ' + Number(t.price).toFixed(6) + ' test ETH.',
       'chain', c.tabs, 'chats with money held', [['last tab', L.openFor]], c.tabs));
-    box.appendChild(link(3, 'Shared connection', 'Your app and the router hold one connection together, straight to the AI company, each with half of its key. The split key is what keeps the router from reading. The zkTLS receipt shows what was delivered: which AI company, which label, how many tokens.',
+    box.appendChild(link(3, 'Shared connection', 'Your app and the router share one connection to the AI company, each with half of its key, so the router cannot read it. The zkTLS receipt (a signed record of the delivery) shows the AI company, the chat\'s label and the token count.',
       'sig', z ? c.receipts : null, z ? 'receipts' + (z.sec ? ' · ' + z.sec + ' s · ' + Math.round(z.bytes) + ' bytes' : '') : 'receipts are off', null, z && c.receipts));
-    box.appendChild(link(4, 'Bill', 'The router bills a chat with the fingerprint of its receipt. No receipt, no pay. A bill nobody objects to in ' + t.objectSeconds + ' s can be paid: ' + c.paidFair + ' paid' + (c.unbilled ? ', ' + many(c.unbilled, 'chat') + ' without a receipt' : '') + '.',
+    box.appendChild(link(4, 'Bill', 'Each bill carries the fingerprint of its receipt. No receipt, no pay. A bill nobody objects to in ' + t.objectSeconds + ' s can be paid: ' + c.paidFair + ' paid' + (c.unbilled ? ', ' + many(c.unbilled, 'chat') + ' without a receipt' : '') + '.',
       'chain', c.billed, 'chats billed', [['last bill', L.bill], ['last payment', L.collect]], c.billed));
-    box.appendChild(link(5, 'Objection', 'Your app compares the bill with its own receipt, and objects when the bill is higher.', 'app', c.objected, 'bills objected', [['last objection', L.object]], c.objected, c.objected));
+    box.appendChild(link(5, 'Objection', 'Your app objects when the bill is higher than its own receipt.', 'app', c.objected, 'bills objected', [['last objection', L.object]], c.objected, c.objected));
     var court = t.kleros ? 'Kleros, on a local copy of its test network (' + t.kleros.stage + ')' : t.secondLook ? 'The room first, then Kleros on appeal' : 'The room\'s vote';
-    box.appendChild(link(6, 'Ruling', court + '. The contract takes the answer only from its court address.', 'people', t.ruling == null ? null : t.ruling === 1 ? 'overcharged' : 'not proven', 'the court', [['case', L.openCase], ['ruling', L.rule]], t.ruling != null, t.ruling === 1));
-    box.appendChild(link(7, 'Payout', 'Each objected chat gets its held money back and an equal share of half the deposit. The other half is burned, so a router cannot win its deposit back with fake users.',
+    box.appendChild(link(6, 'Ruling', court + '. The contract accepts only its court\'s answer.', 'people', t.ruling == null ? null : t.ruling === 1 ? 'overcharged' : 'not proven', 'the court', [['case', L.openCase], ['ruling', L.rule]], t.ruling != null, t.ruling === 1));
+    box.appendChild(link(7, 'Payout', 'Each objected chat gets its held money back and an equal share of half the deposit. The other half is burned (destroyed), so a router cannot win its deposit back with fake users.',
       'chain', t.each ? c.refunded : null, t.each ? '× ' + t.each + ' test ETH' + (t.burned ? ' · ' + t.burned + ' burned' : '') : 'chats', [['last payout', L.pay]], !!t.each));
 
     var s = t.sample, sb = $('sample'), key = JSON.stringify(s);
     if (sb.getAttribute('data-key') !== key) {                                    // redrawn only when it changes, so its text can be selected and copied
       sb.setAttribute('data-key', key); sb.textContent = '';
-      if (!s) sb.appendChild(el('div', 'empty', z ? 'No chat is billed yet.' : 'Receipts are off: no receipt, no pay.'));
+      if (!s) sb.appendChild(el('div', 'empty', z ? 'No chat is billed yet.' : 'Receipts are off.'));
       else {
         var dl = el('dl');
         row(dl, 'who', s.who + ' → router ' + s.router + ' → AI company ' + s.ai, 'x');
         row(dl, 'label', s.label);
-        row(dl, 'on the chain', short(s.chat) + '  (fingerprint of the label)');
+        row(dl, 'on the chain', short(s.chat) + '  (label fingerprint)');
         row(dl, 'receipt shows', many(s.tokens, 'token'), 'x');
         row(dl, 'router billed', many(s.billed, 'token'), s.billed > s.tokens ? 'never' : 'x');
         row(dl, 'held', Number(s.held) + ' test ETH', 'x');
@@ -129,8 +129,8 @@
 
     var tr = $('trust'); tr.textContent = '';
     [['Your app', 'is played by the demo\'s own computer. The real thing: an open program on your own device.'],
-     ['Router', 'sees who asks, when, the sizes and which AI company. A person can withhold a receipt and so not pay for one chat; the router then refuses the next. The demo\'s computer also sends the routers\' bills.'],
-     ['AI company', 'reads the chat. It does not see who asked, only the router. Nothing here stops it from keeping what it reads.'],
+     ['Router', 'sees who asks, when, the sizes and which AI company. A person can withhold a receipt and so not pay for one chat; the router can then refuse the next. The demo\'s computer also sends the routers\' bills.'],
+     ['AI company', 'reads the chat, and nothing here stops it from keeping it. It sees the router, not who asked.'],
      ['Account key', 'for the AI company is held by the app in this version. The real thing: the router gives each person a key with a spending limit.'],
      ['Chain', 'shows every bill and tab in public: who paid which router how much. The real thing: anonymous credits, such as zkAPI.'],
      ['zkTLS', 'is TLSNotary 0.1 beta. Its own README says it "should not be used in production". Not audited.'],

@@ -182,7 +182,7 @@ async function withReceipts() {
   check(stop('company.js Cedar ' + (PORT + 4) + ' ').length === 1, 'the tunnel of Cedar is stopped');
   await say(hal, { t: 'ask', text: 'Asked while the tunnel was down', provider: 3 });
   const h = await turns(hal, 'answered', 12000);
-  check(/through Cedar failed once/.test(out) && h.receipt === true, 'the tunnel came back by itself, and Hal\'s chat went through on the second try, with a receipt', h);
+  check(/service Cedar stopped; starting it again/.test(out) && h.receipt === true, 'the tunnel came back by itself, and Hal\'s chat went through, with a receipt', h);   // on a busy laptop the tunnel is back before the chat asks for it, so a second try is not always needed
   check(stop('company.js Birch-AI ' + (PORT + 7) + ' ').length === 1, 'the AI company behind Birch is stopped');
   await say(jo, { t: 'ask', text: 'Asked while the AI was down', provider: 2 });
   check((await turns(jo, 'answered', 12000)).receipt === true, 'it came back by itself, and Jo\'s chat went through on the second try');

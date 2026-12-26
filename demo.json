@@ -18,7 +18,7 @@
   {
    "expect": [
     "BlindRouter",
-    "Three AI routers. None can read your chat",
+    "Three example AI routers. None can read your chat",
     "paid only against its own receipt",
     "Alder",
     "Birch",
@@ -307,7 +307,7 @@
    "click": "#next"
   },
   {
-   "expect": "Three AI routers. None can read your chat",
+   "expect": "Three example AI routers. None can read your chat",
    "within": 10
   }
  ]

@@ -85,7 +85,7 @@ const BOT_ASKS = ['Is this lump on my neck serious?', 'How do I ask for a raise?
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const short = h => (h ? h.slice(0, 6) + '…' + h.slice(-4) : '');
-const clean = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = t => String(typeof t === 'string' || typeof t === 'number' ? t : '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
 const eth = wei => ethers.formatEther(wei).replace(/(\.\d{3})\d+$/, '$1').replace(/\.0*$/, '');   // for people: at most three digits after the point
 const sum = (list, f) => list.reduce((a, x) => a + (f(x) || 0), 0);
 const many = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
@@ -668,7 +668,7 @@ const app = {
   await startChain();
   await startCompanies();
   newShow();
-  startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public'), frontPage: 'site.html', pages: Object.fromEntries(['/home', '/models', '/chat', '/routers', '/activity', '/credits', '/model'].map(p => [p, 'site.html'])) });
+  startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public'), frontPage: 'site.html', pages: Object.fromEntries(['/home', '/models', '/chat', '/routers', '/activity', '/credits', '/model', '/how'].map(p => [p, 'site.html'])) });
   await reset();
   const real = PROVIDERS.find(p => p.real);
   console.log(NAME + ' is ready. Big screen: http://127.0.0.1:' + PORT + '/   Local test chain: ' + RPC + '   Contract: ' + meterAddr +

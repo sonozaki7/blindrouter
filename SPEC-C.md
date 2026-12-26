@@ -121,7 +121,7 @@ share per objected chat; say this plainly in a comment: shares are per overcharg
 ## Words on screen (use these; short, plain, no helper paragraphs beyond them)
 
 Big screen
-- ask: headline `Three AI routers. None can read your chat.`  sub `Your chat goes straight to the AI. The router holds half the key, sees only scrambled bytes, and is paid only against its own receipt. Scan, and ask something private.`
+- ask: headline `Three example AI routers. None can read your chat.`  sub `Your chat goes straight to the AI. The router holds half the key, sees only scrambled bytes, and is paid only against its own receipt. Scan, and ask something private.`
 - bills: headline, cheater known: `<Router> billed more than its receipts show.` else `The bills are in.`  sub `The routers kept every byte they carried (<n> connections) and could read <w> words. They were paid for <t> tokens, proven by receipts they signed themselves.`
 - court: `Did <Router> pad the bill?`  sub `You are the jury. Vote on your phone.`   facts: `<n> bills objected`, `billed <a> tokens, receipts show <b>`, `<n> receipts signed by <Router> itself`, `0 chats shown to the jury`
 - ruled: `<Router> pays back the people it overcharged.` sub `Its own signature convicted it. Half the deposit is burned, so fake users can never win it back.` / `Not proven. <Router> keeps its deposit.` sub `A tie or an empty room counts as not proven.`

@@ -54,6 +54,6 @@ Measured on 26 December on this laptop: one chat moves about **55 MB** from the 
 
 ## If something fails
 
-- **No receipt could be made** (for example the router's notary stopped): the chat still goes through the tunnel over ordinary TLS, unreadable for the router, and the router is not paid. The held money goes back after a day.
+- **No receipt could be made** (for example the router's notary stopped): the chat still goes through the tunnel over ordinary TLS, unreadable for the router, and the router is not paid. The held money goes back after a day (five minutes on the website).
 - **The proof failed after the AI company had answered:** a stand-in is asked again. The real DeepSeek is never asked twice; its first answer is shown and is not billed.
 - **A notary that stopped** comes back with a new signing key. It no longer fits the pledge, so that router gives receipts again only from the next show, when it pledges the new key.

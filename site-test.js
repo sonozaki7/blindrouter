@@ -22,7 +22,7 @@ const near = (a, b) => Math.abs(Number(a) - b) < 1e-9;
   const far = { 'x-forwarded-for': '203.0.113.9' };
   check(/site\.js/.test((await get('/', far)).text), 'a visitor from outside gets the website at the front address');
   check(!/site\.js/.test((await get('/')).text) && !/site\.js/.test((await get('/?host=abc-host', far)).text) && !/site\.js/.test((await get('/screen', far)).text), 'this laptop, the private host link and /screen still get the big screen');
-  check((await Promise.all(['/home', '/models', '/model', '/routers', '/chat', '/activity', '/credits'].map(p => get(p, far)))).every(r => r.status === 200 && /site\.js/.test(r.text)), 'all seven pages of the website open');
+  check((await Promise.all(['/home', '/models', '/model', '/routers', '/chat', '/activity', '/credits', '/how'].map(p => get(p, far)))).every(r => r.status === 200 && /site\.js/.test(r.text)), 'all eight pages of the website open');
 
   const ann = visitor(), ben = visitor();
   const [fair, bad] = [await ann.ask(1, SECRET), await ann.ask(3, SECRET)], a = await ann.account();
@@ -42,6 +42,8 @@ const near = (a, b) => Math.abs(Number(a) - b) < 1e-9;
   const open = (await Promise.all(['/api/state', '/api/routes', '/api/case', '/api/tech', '/api/account'].map(p => get(p, far)))).map(r => r.text).join('');
   check(!open.includes('zebra') && !open.includes(fair.answer) && !open.includes(ann.key), 'no open list shows a chat, an answer or an account number');
   check((await get('/api/chat?id=' + '0'.repeat(32))).status === 404, 'a guessed chat number finds nothing');
+  const odd = { toString: 1, valueOf: 1 }, strange = await Promise.all([['/api/chat', { route: odd, text: 'x' }], ['/api/chat', { route: 1, text: odd }], ['/api/credits', { method: odd, amount: odd }], ['/api/msg', { key: 'k'.repeat(32), name: odd, msg: { t: 'name', name: odd } }]].map(([p, b]) => fetch(BASE + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.status, () => 0)));
+  await sleep(200); check(strange.slice(0, 3).every(s => s >= 400 && s < 500) && strange[3] > 0 && (await get('/api/routes')).status === 200, 'strange requests are refused and the server goes on', strange);
   check((await ann.web('GET', '/api/chat?id=' + bad.id)).status === 200 && (await ben.web('GET', '/api/chat?id=' + bad.id)).status === 404 && (await get('/api/chat?id=' + bad.id)).status === 404, 'somebody else\'s chat stays closed, even with its number');
   // Birch's notary stops: the chat is answered, nobody is paid, and the held money comes back by itself
   const pids = execFileSync('pgrep', ['-f', 'trip-zktls notary --listen 127.0.0.1:' + (PORT + 10) + ' ']).toString().trim().split('\n'); pids.forEach(p => process.kill(Number(p)));

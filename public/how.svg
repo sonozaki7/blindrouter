@@ -25,6 +25,6 @@
 <!-- outcomes -->
 <g stroke="#0B875B" stroke-width="6"><path d="M560 630H440M456 614l-16 16 16 16"/></g>
 <g stroke="#E03E2A" stroke-width="6"><path d="M1000 630h120M1104 614l16 16-16 16"/></g>
-<rect x="110" y="555" width="310" height="150" rx="20" fill="#E6F4EC"/><text x="265" y="618" text-anchor="middle" font-size="32" font-weight="700" fill="#0B875B">Bill = receipt</text><text x="265" y="660" text-anchor="middle" font-size="26" fill="#1A1814">the contract pays</text>
-<rect x="1140" y="535" width="350" height="190" rx="20" fill="#FCE7E3"/><text x="1315" y="590" text-anchor="middle" font-size="32" font-weight="700" fill="#E03E2A">Bill &gt; receipt</text><text x="1315" y="634" text-anchor="middle" font-size="26" fill="#1A1814">a jury rules,</text><text x="1315" y="670" text-anchor="middle" font-size="26" fill="#1A1814">the router loses its deposit</text>
+<rect x="110" y="555" width="310" height="150" rx="20" fill="#E6F4EC"/><text x="265" y="618" text-anchor="middle" font-size="32" font-weight="700" fill="#0B875B">Bill = receipt</text><text x="265" y="660" text-anchor="middle" font-size="26" fill="#1A1814">the router is paid</text>
+<rect x="1140" y="535" width="350" height="190" rx="20" fill="#FCE7E3"/><text x="1315" y="590" text-anchor="middle" font-size="32" font-weight="700" fill="#E03E2A">Bill is higher</text><text x="1315" y="634" text-anchor="middle" font-size="26" fill="#1A1814">a jury rules,</text><text x="1315" y="670" text-anchor="middle" font-size="26" fill="#1A1814">the router loses its deposit</text>
 </svg>

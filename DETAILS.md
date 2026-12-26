@@ -1,6 +1,6 @@
 # BlindRouter: the details
 
-The short page with the pictures is `README.md`.
+The short page is `README.md`.
 
 **Like OpenRouter, but it cannot read your chats.** The router is paid only for chats it could not read, and its own signed receipt convicts it if it pads the bill.
 
@@ -19,12 +19,14 @@ Hiding the chat from the router makes a second problem: how does a router charge
 1. **Deposit.** A router locks money in a smart contract (a program on a blockchain that holds money by fixed rules), next to its promise: which AI company your chats go to, and which key it signs its receipts with.
 2. **Tab.** Before a chat is sent, a little of your money is held in the contract for that one chat. The router does not get it yet.
 3. **Shared connection.** Your app and the router *together* hold one secure web connection (TLS, the lock of every https site) that goes straight to the AI company. Its key is split in two halves. Your app has one half and writes the text. The router has the other half and carries the scrambled bytes. The router cannot read a word. The AI company changes nothing and sees the router's address, not yours.
-4. **Receipt.** At the end the router signs a receipt. It shows which AI company, a random label, and how many tokens were used (tokens are the pieces of words AI companies charge for). Everything else is blacked out. This is zkTLS, made with the program TLSNotary.
+4. **Receipt.** At the end the router signs a receipt. It shows which AI company, a random label, and how many tokens were used (tokens are the pieces of words AI companies charge for). Everything else is blacked out. This is zkTLS, made with the program [TLSNotary](https://github.com/tlsnotary/tlsn).
 5. **Bill.** The router bills the chat against that receipt. No receipt, no pay.
 6. **Objection.** Your app compares the bill with the receipt. If the bill is higher, it objects.
 7. **Ruling and payout.** A jury decides (this room, and Kleros, an online jury, on appeal). If the router overcharged, half its deposit goes to the people it overcharged and half is destroyed.
 
 Nothing in this is hidden. Knowing the design does not help a cheater.
+
+**The plan, not built: an open network.** Anyone can join as a router by putting down a deposit. That is why there is a deposit, and a court (`KLEROS.md`).
 
 ## Who is who
 
@@ -37,13 +39,16 @@ Nothing in this is hidden. Knowing the design does not help a cheater.
 
 ## Run it
 
+    git clone https://github.com/sonozaki7/blindrouter && cd blindrouter && npm install
     node server.js                  # big screen: http://127.0.0.1:41160/
     CHEAT=Cedar node server.js      # Cedar pads its bills (else one of the three, by chance)
     node server.js --lan            # phones on the same Wi-Fi join by QR code
 
 Keys on the big screen: **Space** next step, **P** six pretend phones, **R** start again (twice in the middle of a round), **T** "under the hood".
 
-Needs Node 22, `anvil` (the local test chain from Foundry), `openssl`, and the zkTLS program built in `zktls/` (see `zktls/README.md`). In a fresh copy run `npm install` once. Without the zkTLS program, or with `ZKTLS=0`, chats are still answered and still unreadable for the router, but there are no receipts, so nobody can bill.
+The website is at `http://127.0.0.1:41160/home`. No account, no real money.
+
+Needs Node 22, `anvil` (the local test chain from [Foundry](https://getfoundry.sh)), `openssl`, and the zkTLS program built in `zktls/` (see `zktls/README.md`). In a fresh copy run `npm install` once. Without the zkTLS program, or with `ZKTLS=0`, chats are still answered and still unreadable for the router, but there are no receipts, so nobody can bill.
 
 Real DeepSeek behind Alder: `REAL=Alder DEEPSEEK_API_KEY=... node server.js`. The key goes only to the program that opens the connection. It is never written to a file or a log, and it is blacked out in the receipt. Pretend phones never use the real AI. If the first test chat fails, that router falls back to its stand-in and says so.
 
@@ -56,12 +61,27 @@ Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote clos
 3. **Court.** "Did Cedar pad the bill?" The room votes. The jury sees numbers and receipts, and no chat.
 4. **Ruling.** Cedar pays back the people it overcharged.
 
+<table>
+<tr>
+<td width="50%"><img src="stage-shots/final/2-bills.png" alt="Big screen: Cedar billed more than its receipts show"><br><b>Bills.</b> Cedar asks for ten times what its own receipts show.</td>
+<td width="50%"><img src="stage-shots/final/4-ruled.png" alt="Big screen: Cedar pays back the people it overcharged"><br><b>Ruling.</b> Half of Cedar's deposit goes to the people, half is burned.</td>
+</tr>
+<tr>
+<td align="center"><img src="stage-shots/final/phone-1-answer.png" width="230" alt="Phone: a real answer, and the note that Alder cannot read this chat"><br><b>Ask.</b> A real DeepSeek answer. The router in between saw scrambled bytes.</td>
+<td align="center"><img src="stage-shots/final/phone-2-objection.png" width="230" alt="Phone: Cedar billed more than its receipt says, the app objected"><br><b>Objection.</b> Your app compares bill and receipt by itself.</td>
+</tr>
+</table>
+
+The moving picture in `README.md` is one show in 24 seconds, on the big screen and one phone, with still parts cut out and scripted AI answers. In it Cedar bills 310 tokens where its receipt says 31.
+
 ## The website
+
+[blindrouter.qolso.com](https://blindrouter.qolso.com) works like the AI router you know: pick a model, chat, see the bill. Two columns are new: the router's **deposit** and its **record**. Next to every answer stand the bytes the router saw and the receipt. Pick Cedar to be cheated and paid back. **Credits** go into a contract by test card, test USDC or test ETH: all of it is test money.
 
 `solo.js` (server) and `public/site.html`, `site.css`, `site.js` (pages): `/home`, `/models`, `/model?r=1`, `/routers`, `/chat`, `/activity`, `/credits`. Online, a visitor gets it at the front address; this laptop and the private host link get the big screen there, and `/screen` always does. It uses the same routers, notaries, receipts and contract as the show and keeps its own chats apart, so both can run at once.
 
 - Every visitor gets a contract of their own (`chain/src/Meter.sol`) with $1.00 of test credit. 1 credit dollar is 1 test coin of the local test chain.
-- Paying in: a test card (no bank, the server pays the credits in), a play USDC with the usual three wallet steps (`chain/src/CreditDesk.sol`), or test ETH counted as $1 each. The server signs for the visitor's test wallet. Paying out: the contract's own `withdraw`.
+- Paying in: a test card (no bank, the server pays the credits in), a play USDC (a coin of our own) with the usual three wallet steps (`chain/src/CreditDesk.sol`), or test ETH counted as $1 each. The server signs for the visitor's test wallet. Paying out: the contract's own `withdraw`.
 - The jury is a stand-in: a few lines of code that get the billed and the shown number and nothing else.
 - `/home?fresh=1` forgets the account and the chats of this browser and starts anew.
 
@@ -96,6 +116,10 @@ While a show is running, `node audit.js` checks it from outside: every pledge, r
 ## Honest limits
 
 - **The AI company reads your chat.** It must, to answer. Nothing here stops it from keeping it.
+- **The AI company's own count is taken as it is.** The receipt keeps the *router* honest, not the AI company. Next, not built yet:
+  - your app recounts the visible tokens on your own device;
+  - a speed limit flags hidden tokens billed faster than any AI can write;
+  - a public scoreboard of tokens per byte and regular test questions makes an inflating company stand out.
 - **The router still sees** who asks, when, how many bytes, and which AI company.
 - **The account key.** This version cannot let the router add its own account key to a connection it cannot write in, so your app holds a key for the AI company. In the real thing the router would give each person a key with a spending limit.
 - **The chain is public:** who paid which router how much. In the real thing, anonymous credits would hide that.
@@ -107,3 +131,5 @@ While a show is running, `node audit.js` checks it from outside: every pledge, r
 ## What existed before 26 December
 
 Copied from our own kits of 25 December: `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js` (the QR room and the vote), `rude.js` (a filter for rude names), `kleros-kit.mts` (reading the Kleros court). Made by others: TLSNotary, Kleros' contracts, Foundry, ethers. Everything else was written on 26 and 27 December, with AI coding agents.
+
+Our code has the MIT licence (`LICENSE`). Code by others (TLSNotary, Kleros, Foundry, ethers, and the QR code maker of Project Nayuki in `qr.js`) keeps its own licence.

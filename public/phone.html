@@ -180,11 +180,11 @@
         ta.oninput = function () { draft = ta.value; }; main.appendChild(ta);
         var ideas = el('div', 'ideas'); IDEAS.forEach(function (i) { var b = el('button', '', i); b.onclick = function () { draft = i; ta.value = i; }; ideas.appendChild(b); }); main.appendChild(ideas);
         if (t.open) main.appendChild(el('p', 'note', 'Demo: our server plays your app. Do not type real secrets.'));
-        main.appendChild(el('p', 'note', 'Three routers. None can read what you write. Tap one to send:'));
+        main.appendChild(el('p', 'note', 'Three example routers. None can read what you write. Tap one to send:'));
         var pick = el('div', 'pick');
         t.providers.forEach(function (p) {
           var b = el('button', 'co'); b.setAttribute('data-p', p.id); b.disabled = !t.ready; b.setAttribute('aria-label', 'Ask ' + p.name);
-          b.appendChild(el('span', 'av', p.name.charAt(0))); var nm = el('span', 'nm'); nm.appendChild(el('b', '', p.name)); if (p.real === true) nm.appendChild(el('small', '', 'real AI: DeepSeek')); b.appendChild(nm); b.appendChild(withIcon('span', 'bond', 'lock', Number(t.bond) + ' test ETH'));
+          b.appendChild(el('span', 'av', p.name.charAt(0))); var nm = el('span', 'nm'); nm.appendChild(el('b', '', p.name)); nm.appendChild(el('small', '', p.real === true ? '→ DeepSeek, real AI' : '→ demo AI')); b.appendChild(nm); b.appendChild(withIcon('span', 'bond', 'lock', Number(t.bond) + ' test ETH'));
           b.onclick = function () { sent = true; oops = false; sentAt = Date.now(); room.send({ t: 'ask', text: draft || IDEAS[0], provider: p.id }); draw(); };
           pick.appendChild(b);
         });

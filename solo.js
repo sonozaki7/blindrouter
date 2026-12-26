@@ -53,7 +53,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     accounts.set(a.key, a);
     a.ready = (async () => {
       await fill();
-      a.contract = (await x.onChain(x.HELPER(), null, METER.bytecode + I.encodeDeploy([x.APP(), x.VOTE(), BILL_SECONDS, 2, 7 * 24 * 3600]).slice(2))).contractAddress;
+      a.contract = (await x.onChain(x.HELPER(), null, METER.bytecode + I.encodeDeploy([x.APP(), x.VOTE(), BILL_SECONDS, 3, 7 * 24 * 3600]).slice(2))).contractAddress;
       for (const p of PROVIDERS) if (p !== cheat()) await write(a, x.ROUTER(p.id), 'pledge', [p.id, ethers.id(x.pledgeText(p)), PRICE], BOND);
       a.nextId = PROVIDERS.length + 1;
       await x.rpc('anvil_impersonateAccount', [a.person]);                        // this server signs for the visitor's test wallet. In the real thing that is their own wallet
@@ -155,7 +155,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     const bill = x.seen(await call(x.ROUTER(p.id), 'bill', [key, wants, c.receipt.hash]), 'Billed');
     c.billed = Number(bill.tokens);
     if (c.billed <= c.tokens && bill.receipt === c.receipt.hash) {
-      c.state = 'billed'; await x.sleep(2400);                                      // the time to object (2 seconds) goes by
+      c.state = 'billed'; await x.sleep(3300);                                      // the time to object (3 seconds) goes by
       let got;
       for (let i = 0; ; i++) {
         try { got = await call(x.HELPER(), 'collect', [key]); break; }
@@ -177,7 +177,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     c.tx.refund = rc.transactionHash;
     await write(a, a.person, 'fund', [a.person], got.amount);                       // it arrived in the visitor's wallet; the app puts it back into the credits
     c.refund = usd(HOLD); c.share = usd(got.amount - HOLD); c.burned = burned ? usd(burned.amount) : null; c.paid = 0; c.cost = '0.0'; c.closed = true;
-    a.refunded += got.amount; note(a, 'refund', got.amount, rc.transactionHash, { route: p.name, chat: c.id });
+    a.refunded += got.amount - HOLD; note(a, 'refund', got.amount - HOLD, rc.transactionHash, { route: p.name, chat: c.id });
     await refresh(a); r.lost++; c.state = 'refunded';
   }
 

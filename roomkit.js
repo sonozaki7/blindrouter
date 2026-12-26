@@ -66,7 +66,7 @@ function frame(op, payload) {
 }
 
 function cleanName(s) {
-  return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim();
+  return String(typeof s === 'string' || typeof s === 'number' ? s : '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim();
 }
 
 function startRoom(opts = {}) {
@@ -255,7 +255,7 @@ function startRoom(opts = {}) {
         if (op === 1 || op === 0) {
           parts.push(data); partsLen += len;
           if (partsLen > MAX_FRAME) return conn.end(1009);
-          if (fin) { const text = Buffer.concat(parts).toString('utf8'); parts = []; partsLen = 0; onText(text); }
+          if (fin) { const text = Buffer.concat(parts).toString('utf8'); parts = []; partsLen = 0; try { onText(text); } catch (e) { conn.end(1008); } }
         }
       }
     }
@@ -300,7 +300,7 @@ function startRoom(opts = {}) {
       let b = {}; const raw = Buffer.concat(chunks).toString('utf8');
       if (raw) { try { b = JSON.parse(raw); } catch (e) { return sendJson(res, { error: 'The body must be JSON.' }, 400); } }
       if (!b || typeof b !== 'object') b = {};
-      cb(b);
+      try { cb(b); } catch (e) { if (!res.headersSent) sendJson(res, { error: 'That request makes no sense.' }, 400); }   // a strange body must never stop the server
     });
   }
   function sendFile(res, name) {

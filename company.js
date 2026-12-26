@@ -69,7 +69,7 @@ function searchCopies() {
 const ANSWERS = [
   'Short version: start with the simplest option, try it for a week, and keep what works.',
   'Three things matter most here: timing, cost, and who it affects. Begin with the one you can change today.',
-  'Honest answer: it depends, but most people in your place pick the careful option first and are glad they did.',
+  'It depends, but most people in your place pick the careful option first and are glad they did.',
   'A plan: write the goal in one line, pick one step for today, and ask again when that step is done.',
   'Yes, with one condition: decide now what would make you stop, so you do not have to decide in the moment.',
 ];

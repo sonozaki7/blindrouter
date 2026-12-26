@@ -312,7 +312,7 @@
 
     var head = $('head'); head.textContent = ''; var sub = '';
     function h(a, red, b) { if (a) head.appendChild(document.createTextNode(a)); if (red) head.appendChild(el('em', '', red)); if (b) head.appendChild(document.createTextNode(b)); }
-    if (step === 'ask') { h('Three AI routers. None can read your chat.'); sub = 'Your chat goes straight to the AI. The router holds half the key, sees only scrambled bytes, and is paid only against its own receipt. Scan, and ask something private.'; }
+    if (step === 'ask') { h('Three example AI routers. None can read your chat.'); sub = 'Your chat goes straight to the AI. The router holds half the key, sees only scrambled bytes, and is paid only against its own receipt. Scan, and ask something private.'; }
     if (step === 'bills') {
       if (k) h('', k, ' billed more than its receipts show.'); else h('The bills are in.');
       var waits = t.providers.some(function (p) { return p.id !== t.cheater && p.asked > 0 && Number(p.paid) < p.asked * Number(t.price) * 0.999; });
