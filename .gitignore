@@ -1,0 +1,22 @@
+# programs and build output that can be made again
+node_modules
+zktls/tlsn-src/
+zktls/build.log
+zktls/out/*
+!zktls/out/real-roots.pem
+chain/cache/
+chain/out/
+# logs, keys, temporary files
+*.log
+*.pid
+*.key
+.env
+.DS_Store
+# working papers of the team, not part of the project
+old-ui/
+PITCH/
+SUBMIT/
+THREADS.md
+threads/
+HANDOFF-*.md
+photos.html

@@ -1,8 +1,13 @@
 {
-  "name": "trip",
-  "version": "0.1.0",
+  "name": "blindrouter",
+  "version": "1.0.0",
   "private": true,
-  "description": "Catch an AI company that keeps your chat after promising not to, prove it without showing the chat, and get its deposit.",
-  "scripts": { "start": "node server.js", "test": "node test.js" },
-  "dependencies": { "ethers": "^6.18.0", "snarkjs": "^0.8.1" }
+  "description": "A router for AI chats that cannot read them, and is paid only against a receipt that shows it could not.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "ethers": "^6.18.0"
+  }
 }
