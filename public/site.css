@@ -124,3 +124,4 @@ tr.go { cursor:pointer; } tr.go:hover td { background:#fbf9f5; } .cut { max-widt
 .sealed { margin-top:12px; } .sealed .acts { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; } .sealed .fine { margin-top:14px; } .sealed pre { overflow:auto; font-size:12px; } .sealed details { margin-top:10px; }
 .lvl.off { color:var(--soft); text-decoration:line-through; } .lvl.off small { text-decoration:none; }
 .juror { margin-top:22px; border-left:5px solid var(--ok); } .juror h2 { display:flex; align-items:center; gap:10px; font-size:20px; } .juror blockquote { margin:12px 0; font-size:22px; line-height:1.35; font-weight:650; letter-spacing:-.01em; } .juror p { color:var(--mid); }
+@media (max-width:820px) { .box .chip { white-space:normal; text-align:left; flex-wrap:wrap; gap:1px 7px; padding-top:5px; padding-bottom:5px; min-width:0; } }
