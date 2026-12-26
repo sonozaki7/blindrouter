@@ -40,12 +40,12 @@
   .run { margin-top:.2rem; display:grid; gap:.3rem; } .run code { display:block; background:#efe9dd; border-radius:.4rem; padding:.3rem .55rem; font-size:.78rem; } .run span { color:var(--soft); font-size:.78rem; }
   .rt { padding:.45rem 0; border-top:1px solid var(--line); font-size:.86rem; overflow-wrap:anywhere; } .rt:first-child { border-top:0; } .rt .mono { font-size:.76rem; color:var(--soft); }
   .stack { display:grid; gap:1.1rem; min-width:0; }
-  @media (max-width:899px) { .grid { grid-template-columns:minmax(0,1fr); } #where { margin-left:0; } .link { grid-template-columns:2rem minmax(0,1fr); } .link .n { grid-column:2; text-align:left; } .link .n small { display:inline; margin-left:.4rem; } }
+  @media (max-width:899px) { html { font-size:16px; } .by, .tx, dd.mono, pre, .run code, .run span, .rt .mono, .link .n small { font-size:.82rem !important; } .grid { grid-template-columns:minmax(0,1fr); } #where { margin-left:0; } .link { grid-template-columns:2rem minmax(0,1fr); } .link .n { grid-column:2; text-align:left; } .link .n small { display:inline; margin-left:.4rem; } }
   h1 #name .logo { width:6.67em; height:1em; line-height:1em; overflow:visible; white-space:nowrap; color:transparent; background:url(/wordmark.svg) left center/contain no-repeat; display:inline-block; vertical-align:.04em; margin-right:.3em; }   /* the name is real text, the logo is painted over it */
 </style>
 </head>
 <body>
-<header><a href="/home" style="color:var(--soft);font-size:.85rem">← BlindRouter</a><h1><span id="name"><span class="logo">BlindRouter</span></span> <span>under the hood</span></h1><span style="color:var(--soft);font-size:.85rem">Alder, Birch and Cedar are example routers.</span><div id="where" class="mono"></div></header>
+<header><a href="/home" style="color:var(--soft);font-size:.85rem">← BlindRouter</a><h1><span id="name"><span class="logo">BlindRouter</span></span> <span>under the hood</span></h1><span style="color:var(--soft);font-size:.85rem">The live stage show, not the chats on the website. Alder, Birch and Cedar are example routers.</span><div id="where" class="mono"></div></header>
 <div class="grid">
   <section class="panel" aria-label="The seven steps"><h2>From promise to payout</h2><div id="links"></div></section>
   <div class="stack">
@@ -83,7 +83,7 @@
 
   function draw(t) {
     if (t.name !== 'BlindRouter') $('name').textContent = t.name;
-    $('where').textContent = 'show ' + t.show + ' · ' + t.step + ' · local test chain ' + t.rpc.replace('http://', '') + ' · contract ' + short(t.contract);
+    $('where').textContent = 'show ' + t.show + ' · contract ' + short(t.contract) + ' on our own test chain';
     var c = t.counts, L = t.ledger, z = t.zktls, box = $('links'); box.textContent = '';
     box.appendChild(link(1, 'Promise', 'Each router locks ' + Number(t.bond) + ' test ETH and pledges: we cannot read your chat, and are paid only against its receipt. The pledge names its AI company and its signing key.',
       'chain', (L.pledge || {}).n || 0, 'deposits', [['last pledge', L.pledge]], !!L.pledge));

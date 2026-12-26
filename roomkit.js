@@ -303,12 +303,13 @@ function startRoom(opts = {}) {
       try { cb(b); } catch (e) { if (!res.headersSent) sendJson(res, { error: 'That request makes no sense.' }, 400); }   // a strange body must never stop the server
     });
   }
-  function sendFile(res, name) {
+  function sendFile(res, name, code) {
     const safeName = path.basename(name || ''); // no folders, so nobody can read files outside ./public
     const full = path.join(publicDir, safeName);
     fs.readFile(full, (err, data) => {
+      if (err && opts.lostPage && !code && !path.extname(safeName)) return sendFile(res, opts.lostPage, 404);   // a wrong address gets a page with a way back
       if (err || !safeName) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('not found'); }
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(safeName)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.writeHead(code || 200, { 'Content-Type': TYPES[path.extname(safeName)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
       res.end(data);
     });
   }

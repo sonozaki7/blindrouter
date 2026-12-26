@@ -73,6 +73,7 @@ const ANSWERS = [
   'A plan: write the goal in one line, pick one step for today, and ask again when that step is done.',
   'Yes, with one condition: decide now what would make you stop, so you do not have to decide in the moment.',
 ];
+const SITE_ANSWER = 'This is a scripted answer: no real AI stands behind this example router. The bill and the receipt were made for this very chat.';   // the website says so in the answer itself
 function answer(req, res) {
   let body = '';
   req.on('data', d => { body += d; if (body.length > 8192) req.destroy(); });
@@ -82,7 +83,7 @@ function answer(req, res) {
     let ask = null; try { ask = JSON.parse(body); } catch (e) { return send(400); }
     const said = ask && Array.isArray(ask.messages) ? ask.messages.filter(m => m && m.role === 'user' && typeof m.content === 'string').pop() : null;
     if (!said) return send(400);
-    const content = ANSWERS[parseInt(crypto.createHash('sha256').update(said.content).digest('hex').slice(0, 6), 16) % ANSWERS.length];
+    const content = /-site$/.test(String(ask.model)) ? SITE_ANSWER : ANSWERS[parseInt(crypto.createHash('sha256').update(said.content).digest('hex').slice(0, 6), 16) % ANSWERS.length];
     const count = t => t.split(/\s+/).filter(Boolean).length, asked = count(said.content), wrote = count(content);
     const out = JSON.stringify({ model: String(ask.model || NAME.toLowerCase()), choices: [{ index: 0, message: { role: 'assistant', content } }],
       usage: { prompt_tokens: asked, completion_tokens: wrote, total_tokens: asked + wrote } });   // the usual bill: how much was read and written, no words

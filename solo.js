@@ -138,7 +138,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     try {
       pipe = await tunnel(p);
       const via = Object.create(p, { port: { value: pipe.port } });                 // the same router (its notary, its key), only the door of the tunnel differs
-      sent = await x.deliver(via, x.bodyFor(p, label, c.text), label);
+      sent = await x.deliver(via, x.bodyFor(p, label, c.text, true), label);
       const words = x.wordsOf(sent.answer); if (!words) throw new Error('no answer came back');
       const saw = await pipe.report();
       if (saw) c.saw = { bytes: saw.bytes, words: saw.words, sample: saw.long || saw.sample, sees: saw.sees };

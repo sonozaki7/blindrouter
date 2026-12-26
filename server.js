@@ -265,9 +265,9 @@ async function startNotary(p) {
 // ---------------------------------------------------------------- the app (played by this server): sending one chat
 const newLabel = () => 'trip-' + Array.from(crypto.randomBytes(16)).map(b => (b % 36).toString(36)).join('');   // says nothing about the person or the chat
 // An ordinary request, as any AI company takes it. "user" is the usual field for a label.
-const bodyFor = (p, label, text) => JSON.stringify(p.real
+const bodyFor = (p, label, text, site) => JSON.stringify(p.real
   ? { model: 'deepseek-chat', max_tokens: 90, user: label, messages: [{ role: 'system', content: 'Answer in at most two short sentences.' }, { role: 'user', content: text }] }
-  : { model: p.name.toLowerCase() + '-1', user: label, messages: [{ role: 'user', content: text }] });
+  : { model: p.name.toLowerCase() + (site ? '-site' : '-1'), user: label, messages: [{ role: 'user', content: text }] });
 const wordsOf = raw => { try { const t = JSON.parse(raw).choices[0].message.content; return typeof t === 'string' ? clean(t).slice(0, 600) : ''; } catch (e) { return ''; } };
 
 // The connection goes through the router's tunnel straight to the AI company, and the router's own notary holds the second half of its key.
@@ -668,7 +668,7 @@ const app = {
   await startChain();
   await startCompanies();
   newShow();
-  startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public'), frontPage: 'site.html', pages: Object.fromEntries(['/home', '/models', '/chat', '/routers', '/activity', '/credits', '/model', '/how'].map(p => [p, 'site.html'])) });
+  startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public'), frontPage: 'site.html', lostPage: 'site.html', pages: Object.fromEntries(['/home', '/models', '/chat', '/routers', '/activity', '/credits', '/model', '/how'].map(p => [p, 'site.html'])) });
   await reset();
   const real = PROVIDERS.find(p => p.real);
   console.log(NAME + ' is ready. Big screen: http://127.0.0.1:' + PORT + '/   Local test chain: ' + RPC + '   Contract: ' + meterAddr +
