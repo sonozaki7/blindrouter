@@ -54,7 +54,7 @@ Needs Node 22, `anvil` (the local test chain from [Foundry](https://getfoundry.s
 
 Real DeepSeek behind Alder: `REAL=Alder DEEPSEEK_API_KEY=... node server.js`. The key goes only to the program that opens the connection. It is never written to a file or a log, and it is blacked out in the receipt. Pretend phones never use the real AI. If the first test chat fails, that router falls back to its stand-in and says so.
 
-Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote closes by itself), `OBJECT_SECONDS=3` (time to object), `REAL_MAX=150` (most chats to the real AI per start), `MAX_PEOPLE=1000`, `COURT=./kleros-court.mjs` (appeal to Kleros, see `KLEROS.md`). The server uses its port and the twelve after it: +1 chain, +2 to +4 the routers, +6 to +8 the stand-in AI companies, +9 to +11 the routers' notaries (the programs that hold the router's half of the key), +12 the agents' own chain.
+Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote closes by itself), `OBJECT_SECONDS=3` (time to object), `REAL_MAX=150` (most chats to the real AI until the host presses F on the big screen), `REAL_EACH=10` (of those, per website visitor), `REAL_DAY=1000` (per day, whatever the host does), `MAX_PEOPLE=1000`, `COURT=./kleros-court.mjs` (appeal to Kleros, see `KLEROS.md`). The server uses its port and the twelve after it: +1 chain, +2 to +4 the routers, +6 to +8 the stand-in AI companies, +9 to +11 the routers' notaries (the programs that hold the router's half of the key), +12 the agents' own chain.
 
 ## The show (about a minute)
 
