@@ -5,7 +5,7 @@
 # No key is stored anywhere. Both keys are worked out at run time from one seed that lives in the password vault:
 #   key = sha256("blindrouter-asker:" + seed)   and   sha256("blindrouter-juror:" + seed)
 # So this file must be started through the vault tool (run_with_secrets), with
-#   env  SEED = pt://Personal/Wallet - BlindRouter test seed/password
+#   env  SEED = the reference of that seed in the vault
 #
 #   kleros-real.sh addr                     the two addresses and how much test ETH each holds
 #   kleros-real.sh share [amount]           the asker sends the juror a little test ETH for fees (default 0.002ether)

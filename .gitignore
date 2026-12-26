@@ -22,3 +22,5 @@ HANDOFF-*.md
 photos.html
 # written while the case on the public Kleros test court is running
 *.state
+# the team's own status page (local paths and tool notes)
+BUILD-STATUS.md
