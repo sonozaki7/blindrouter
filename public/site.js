@@ -4,7 +4,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, main = $('main'), query = new URLSearchParams(location.search);
   var page = location.pathname.slice(1); if (page && ['home', 'models', 'model', 'routers', 'chat', 'activity', 'credits', 'how', 'agent'].indexOf(page) < 0) page = 'lost'; page = page || 'home';
-  var RULED = 'https://sepolia.arbiscan.io/tx/0x836d7ebe9532bea894097fb8db82b83ca77d8885484a10f0497c455cf670342d', GIT = 'https://github.com/sonozaki7/blindrouter';
+  var CASE = 'https://v2-testnet.kleros.builders/#/cases/277', RULED = 'https://sepolia.arbiscan.io/tx/0x836d7ebe9532bea894097fb8db82b83ca77d8885484a10f0497c455cf670342d', GIT = 'https://github.com/sonozaki7/blindrouter';
   var ICON = {
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', plus: '<path d="M12 5v14M5 12h14"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     bill: '<path d="M4 2v20l2.700-1.500L9.300 22l2.700-1.500 2.700 1.500 2.600-1.500L20 22V2l-2.700 1.500L14.700 2 12 3.500 9.300 2 6.700 3.500z"/><path d="M8 8.500h8M8 13h8"/>',
@@ -65,7 +65,7 @@
     var go = tip(button('send', ic('up'), fire), 'Send'); go.setAttribute('aria-label', 'Send');
     var chips = el('div', 'chips'); chips.setAttribute('role', 'radiogroup'); chips.setAttribute('aria-label', 'Example router');
     info.routes.forEach(function (r) {
-      var b = button('chip', [av(r), r.name, el('small', r.cheats ? 'down' : r.real ? 'up' : '', '→ ' + (r.cheats ? 'demo AI, cheats on purpose' : behind(r)))], function () { chosen = r.id; box.paint(); ta.focus(); });
+      var b = button('chip p' + r.id, [av(r), r.name, el('small', r.cheats ? 'down' : r.real ? 'up' : '', '→ ' + (r.cheats ? 'demo AI, cheats on purpose' : behind(r)))], function () { chosen = r.id; box.paint(); ta.focus(); });
       b.dataset.r = r.id; b.setAttribute('role', 'radio'); chips.appendChild(b);
     });
     function fire() { var t = ta.value.trim(); if (!t) { ta.focus(); return; } onSend(t, chosen, ta); }
@@ -75,7 +75,7 @@
   }
   var warn = function () { return el('p', 'fine', 'Demo: this website stands in for your app. Do not type real secrets.'); };
 
-  function record(r) { var x = r.record; return el('span', '', !x.matched && !x.lost ? el('span', 'muted', x.missed ? many(x.missed, 'overcharge') + ', nobody objected' : 'no bills yet') : [x.matched ? el('span', 'up', many(x.matched, 'bill') + ' matched') : null, x.matched && x.lost ? ', ' : null, x.lost ? el('span', 'down', many(x.lost, 'overcharge') + ' caught') : null]); }
+  function record(r) { var x = r.record; return el('span', '', !x.matched && !x.lost ? x.missed ? el('span', 'muted', many(x.missed, 'overcharge') + ', nobody objected') : null : [x.matched ? el('span', 'up', many(x.matched, 'bill') + ' matched') : null, x.matched && x.lost ? ', ' : null, x.lost ? el('span', 'down', many(x.lost, 'overcharge') + ' caught') : null]); }
 
   // ---------------------------------------------------------------- front page
   // Other private routers, as their own pages describe them. Every line was read on 27 December 2026 at the address it links to.
@@ -138,7 +138,7 @@
       el('ol', 'road', [stop(1, 'alert', 'Your app objects', 'The bill is higher than the receipt.'), stop(2, 'bill', 'A quick first decision', 'Two numbers to compare. Never your chat.'), stop(3, 'scale', 'Appeal to Kleros', 'Only if somebody disagrees. An online jury, drawn at random.'), stop(4, 'coins', 'The money moves', 'A program pays it out, not us.', 'hot')]),
       el('div', 'split', [el('div', 'half good', [el('b', 'num', '50%'), el('span', '', 'of the deposit goes to the people it overcharged')]), el('div', 'half gone', [el('b', 'num', '50%'), el('span', '', 'is destroyed')])]),
       el('div', 'duo2', [el('div', '', [el('b', 'huge num', '1'), el('p', '', [el('b', '', 'case for everybody'), ' a router overcharged in a round, not one case per chat.'])]), el('div', '', [el('b', 'huge num', '$0'), el('p', '', [el('b', '', 'in jury fees'), ' unless somebody appeals. Whoever appeals pays the fee.'])])]),
-      el('p', 'fine', ['Kleros here is its real court program on our own copy of its test network, in the live show and for the agent below. The juror is our test account. In a normal chat on this website a small program plays the jury. ', 'We also took one test case through Kleros\' public test court: ', link('', RULED, 'its program told our contract "Overcharged"'), ', and the deposit moved. The juror there was our test account too.']), link('btn line', '/agent', [ic('play'), 'Watch an agent catch one'])]);
+      el('p', 'fine', ['Kleros here is its real court program on our own copy of its test network, in the live show and for the agent below. The juror is our test account. In a normal chat on this website a small program plays the jury. ', 'We also took one test case through Kleros\' public test court: ', link('', RULED, 'its program told our contract "Overcharged"'), ', and the deposit moved. The juror there was our test account too. ', link('', CASE, 'A second test case'), ' is in Kleros\' Agentic Commerce Court, made for disputes between AI agents. Its juror is not ours.']), link('btn line', '/agent', [ic('play'), 'Watch an agent catch one'])]);
     // today and next
     part('tint', [el('h2', 'h', 'What works, and what comes next'), el('div', 'plan', [
       el('div', 'now', [el('h3', '', 'Works today'), items('check', ['Chats the router cannot read', 'A signed receipt, no words in it', 'Money back for a padded bill', 'Appeal to Kleros in the live show'])]),
@@ -154,7 +154,7 @@
     var board = el('div', 'runs'), total = el('div'), go = button('btn main', [ic('play'), 'Run the agent'], run), key = null, cards = {};
     var judge = el('span', '', 'The court is the real Kleros program on our copy of its test network: the juror is our test account, and the 12 hours of waiting are skipped.');
     main.appendChild(el('div', 'wrap sheet agent', [el('h1', 'title', 'An agent that checks its own bills'), el('p', 'sub', 'A program buys AI answers. It reads each receipt and objects by itself.'), el('div', 'acts', go), board, total,
-      el('p', 'fine', ['Test money, example routers, scripted answers. The agent is a small program with fixed rules. ', judge]), el('p', 'links', [link('', RULED, 'A ruling from Kleros\' public test court'), link('', GIT + '/blob/main/public/agent.js', 'The agent\'s code')])]));
+      el('p', 'fine', ['Test money, example routers, scripted answers. The agent is a small program with fixed rules. ', judge]), el('p', 'links', [link('', CASE, 'Our test case in Kleros\' court for AI agents'), link('', RULED, 'A ruling from Kleros\' public test court'), link('', GIT + '/blob/main/public/agent.js', 'The agent\'s code')])]));
     function web(method, path, body) {
       return fetch(path, { method: method, cache: 'no-store', headers: Object.assign({ 'content-type': 'application/json' }, key ? { 'x-account': key } : {}), body: body ? JSON.stringify(body) : undefined })
         .then(function (r) { return r.json(); }).then(function (j) { if (j.key && path !== '/api/routes') key = j.key; return j; });
@@ -162,11 +162,11 @@
     function bar(name, n, max, cls) { var i = el('i', cls); i.style.width = Math.max(3, 100 * n / max) + '%'; return el('div', 'bar', [el('small', '', name), el('span', 'track', i), el('b', 'num ' + cls, n)]); }
     function say(kind, job, text, x) {
       if (kind === 'open') { board.appendChild(el('p', 'opened', [ic('wallet'), text])); return; }
-      if (kind === 'done') { total.className = 'half3'; [[x.bills, 'bills checked'], [x.objections, 'overcharge caught'], [0, 'humans needed']].forEach(function (t) { total.appendChild(el('div', '', [el('b', 'num', t[0]), el('span', '', t[1])])); }); return; }
+      if (kind === 'done') { setTimeout(function () { look(total); }, 60); total.className = 'half3'; [[x.bills, 'bills checked'], [x.objections, 'overcharge caught'], [0, 'humans needed']].forEach(function (t) { total.appendChild(el('div', '', [el('b', 'num', t[0]), el('span', '', t[1])])); }); return; }
       var c = cards[job];
       if (kind === 'ask') {
         c = cards[job] = { bars: el('div', 'bars'), path: el('ol', 'path') };
-        c.box = el('div', 'card pad run', [el('div', 'who', [av(x.route), el('div', '', [el('b', '', x.question), el('small', '', 'through ' + x.route.name + (x.route.cheats ? ', cheats on purpose' : ''))])]), c.bars, c.path]); board.appendChild(c.box);
+        c.box = el('div', 'card pad run p' + x.route.id, [el('div', 'who', [av(x.route), el('div', '', [el('b', '', x.question), el('small', '', 'through ' + x.route.name + (x.route.cheats ? ', cheats on purpose' : ''))])]), c.bars, c.path]); board.appendChild(c.box);
         text = 'Asked';
       }
       if (kind === 'receipt') { c.bars.appendChild(bar('Receipt', x.used, x.used, 'fair')); text = 'Receipt read'; }
@@ -177,7 +177,10 @@
       var was = c.path.querySelector('.spin'); if (was) was.replaceWith(ic(/bad/.test(c.path.lastChild.className) ? 'alert' : 'check')); if (c.path.lastChild) c.path.lastChild.className = c.path.lastChild.className.replace('now', 'done');
       var last = { paid: 'check', refund: 'coins', none: 'eyeoff' }[kind];
       c.path.appendChild(el('li', (last ? 'done last ' : 'now ') + (kind === 'over' ? 'bad' : last ? 'good' : ''), [last ? ic(last) : el('span', 'spin'), el('span', '', text)]));
+      if (kind === 'match') say('wait', job, 'Paid in 15 s, unless someone objects');
+      if (kind !== 'paid') look(c.path.lastChild);
     }
+    function look(x) { x.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }                 // the newest step is always on the screen
     function run() {
       board.textContent = ''; total.textContent = ''; total.className = ''; key = null; cards = {}; go.disabled = true;
       window.blindBuyer(web, say).catch(function (e) { Array.prototype.forEach.call(board.querySelectorAll('.spin'), function (s) { s.replaceWith(ic('dot')); }); board.appendChild(el('p', 'oops', e.message || 'That did not go through. Try again.')); })
@@ -190,7 +193,7 @@
   function models() {
     document.title = 'Models - BlindRouter';
     main.appendChild(el('div', 'wrap desk', [el('div', 'head', el('div', '', [el('h1', 'title', 'Models'), el('p', '', 'The AI that answers, and the example router that carries your chat to it.')])), el('div', 'three', info.routes.map(function (r) {
-      return link('item ' + (r.cheats ? 'cheat' : r.real ? 'good' : ''), '/model?r=' + r.id, [av(r, true), el('b', '', model(r).name), el('span', 'thru', ['through ' + r.name, r.cheats || r.real ? kind(r) : el('span', 'tag', 'honest')]), el('span', 'num', perM()), record(r)]);
+      return link('item p' + r.id, '/model?r=' + r.id, [av(r, true), el('b', '', model(r).name), el('span', 'thru', ['through ' + r.name, r.cheats || r.real ? kind(r) : el('span', 'tag', 'honest')]), el('span', 'num', perM()), record(r)]);
     }))]));
   }
   function oneModel() {
@@ -199,7 +202,7 @@
     var key = el('div', 'card pad mono', r.key || 'off'); key.style.overflowWrap = 'anywhere'; key.style.marginTop = '10px';
     main.appendChild(el('div', 'wrap sheet', [el('div', 'head', [el('div', 'who', [av(r, true), el('h1', 'title', m.name + ', via ' + r.name)]), link('btn main', '/chat?r=' + r.id + (r.cheats ? '&demo=1' : ''), r.cheats ? 'Watch it get caught' : 'Try this model')]),
       el('div', 'slug', ['example router', kind(r), record(r)]), el('p', '', m.say),
-      el('div', 'five num', [box('Price per 1M tokens', usd(Number(info.price) * 1e6)), box('Router\'s deposit', usd(info.deposit)), box('Held per chat', usd(info.hold)), box('Receipt made in', x.receipts ? (x.sec / x.receipts).toFixed(1) + ' s' : '–')]),
+      el('div', 'five num', [box('Price per 1M tokens', usd(Number(info.price) * 1e6)), box('Router\'s deposit', usd(info.deposit)), box('Held per chat', usd(info.hold)), x.receipts ? box('Receipt made in', (x.sec / x.receipts).toFixed(1) + ' s') : null]),
       el('h3', '', 'What the router sees'), el('div', 'sees', [el('div', 'card pad no', [el('b', '', 'Never'), el('ul', '', [li('eyeoff', 'What you ask'), li('eyeoff', 'What the AI answers')])]), el('div', 'card pad yes', [el('b', '', 'Always'), el('ul', '', [li('eye', 'That you asked, and when'), li('eye', 'Which AI company, and how many tokens')])])]),
       el('details', '', [el('summary', '', 'The key that signs its receipts'), key])]));
   }
@@ -308,7 +311,7 @@
           if (c.error) { for (var j = 0; j < here.length; j++) if (here[j].id === id && !end[here[j].state]) { here[j].state = 'failed'; here[j].failed = 'This chat is no longer available here.'; put(here[j]); } delete polling[id]; draw(); return; }
           var changed = false; for (var i = 0; i < here.length; i++) if (here[i].id === id && here[i].state + !!here[i].saw !== c.state + !!c.saw) { here[i] = c; changed = true; }
           if (changed) { put(c); draw(); }
-          if (end[c.state]) { delete polling[id]; refresh(); } else setTimeout(again, 350);
+          if (end[c.state]) { delete polling[id]; refresh(); if (changed && innerWidth <= 820 && shown === id && !box.ta.value) side.scrollIntoView({ behavior: 'smooth' }); } else setTimeout(again, 350);
         }).catch(function () { if (++misses < 40) setTimeout(again, 1500); else delete polling[id]; });
       })();
     }

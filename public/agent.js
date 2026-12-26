@@ -16,7 +16,7 @@
     // "agent: true" opens an account where nobody objects for the buyer. If the buyer stays silent, a padded bill is paid.
     var pay = { method: 'card', amount: 5, agent: true }, acc = await web('POST', base + '/credits', pay);
     if (acc.nocourt) { base = '/api'; acc = await ask(base + '/credits', pay); } else if (acc.error) throw new Error(acc.error);
-    say('open', -1, 'Account opened: $' + Number(acc.credits).toFixed(2) + ' of test credit', { credits: acc.credits });
+    say('open', -1, 'The agent\'s own account: $' + Number(acc.credits).toFixed(2) + ' of test credit', { credits: acc.credits });
     async function buy(i, checked) {
       var j = jobs[i], id = (await ask(base + '/chat', { route: j.r.id, text: j.text })).id, c, seen = {}, n = null;
       say('ask', i, 'Asked through ' + j.r.name + ': "' + j.text + '"', { route: j.r, question: j.text });

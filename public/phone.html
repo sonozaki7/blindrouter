@@ -7,6 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <title>BlindRouter</title>
+<link rel="stylesheet" href="/routers.css">
 <style>
   :root { --bg:#faf6ee; --panel:#fff; --ink:#191714; --soft:#7b7266; --line:#e9e1d4; --ok:#0c9767; --okbg:#e4f5ed; --bad:#e0412c; --badbg:#fdeae6; }
   body.hit { --bg:#fdeae6; --line:#f3c9c1; } body.won { --bg:#e4f5ed; --line:#bfe5d3; }
@@ -29,10 +30,10 @@
   button.co { touch-action:manipulation; display:flex; align-items:center; gap:12px; width:100%; font:inherit; text-align:left; padding:12px 14px; border:2px solid var(--line); border-radius:18px; background:var(--panel); color:var(--ink); transition:transform .1s, border-color .2s; }
   button.co:active { transform:scale(.98); border-color:var(--ink); } button.co:disabled { opacity:.5; }
   .av { width:42px; height:42px; border-radius:50%; background:var(--ink); color:var(--bg); display:grid; place-items:center; font-weight:800; font-size:20px; flex:none; }
-  button.co .nm { flex:1; min-width:0; } button.co b { display:block; font-size:21px; letter-spacing:-.01em; line-height:1.2; } button.co small { display:block; font-size:13px; color:var(--soft); }
+  button.co { border-left:6px solid var(--rc); } button.co .nm { flex:1; min-width:0; } button.co b { display:block; font-size:21px; letter-spacing:-.01em; line-height:1.2; } button.co small { display:block; font-size:13px; color:var(--soft); }
   .bond { display:flex; align-items:center; gap:5px; font-weight:700; font-size:13px; padding:5px 10px; border-radius:99px; background:var(--okbg); color:var(--ok); white-space:nowrap; }
   .bubble { border-radius:18px; padding:10px 14px; max-width:88%; overflow-wrap:anywhere; } .q { background:var(--ink); color:var(--bg); align-self:flex-end; border-bottom-right-radius:6px; }
-  .a { background:var(--panel); border:1.5px solid var(--line); align-self:flex-start; border-bottom-left-radius:6px; } .a b { display:block; font-size:12px; color:var(--soft); letter-spacing:.04em; text-transform:uppercase; }
+  .a { background:var(--panel); border:1.5px solid var(--line); align-self:flex-start; border-bottom-left-radius:6px; border-left:6px solid var(--rc); } .a b { display:block; font-size:12px; color:var(--soft); letter-spacing:.04em; text-transform:uppercase; }
   .st { border-radius:22px; padding:18px; background:var(--panel); border:2px solid var(--line); display:flex; flex-direction:column; gap:8px; }
   .st .big { display:flex; align-items:center; gap:12px; font-size:22px; font-weight:800; letter-spacing:-.02em; line-height:1.1; }
   .badge { width:46px; height:46px; border-radius:50%; display:grid; place-items:center; font-size:24px; flex:none; background:var(--okbg); color:var(--ok); }
@@ -183,8 +184,8 @@
         main.appendChild(el('p', 'note', 'Three example routers. None can read what you write. Tap one to send:'));
         var pick = el('div', 'pick');
         t.providers.forEach(function (p) {
-          var b = el('button', 'co'); b.setAttribute('data-p', p.id); b.disabled = !t.ready; b.setAttribute('aria-label', 'Ask ' + p.name);
-          b.appendChild(el('span', 'av', p.name.charAt(0))); var nm = el('span', 'nm'); nm.appendChild(el('b', '', p.name)); nm.appendChild(el('small', '', p.real === true ? '→ DeepSeek, real AI' : '→ demo AI')); b.appendChild(nm); b.appendChild(withIcon('span', 'bond', 'lock', Number(t.bond) + ' test ETH'));
+          var b = el('button', 'co p' + p.id); b.setAttribute('data-p', p.id); b.disabled = !t.ready; b.setAttribute('aria-label', 'Ask ' + p.name);
+          b.appendChild(el('span', 'av p' + p.id, p.name.charAt(0))); var nm = el('span', 'nm'); nm.appendChild(el('b', '', p.name)); nm.appendChild(el('small', '', p.real === true ? '→ DeepSeek, real AI' : '→ demo AI')); b.appendChild(nm); b.appendChild(withIcon('span', 'bond', 'lock', Number(t.bond) + ' test ETH'));
           b.onclick = function () { sent = true; oops = false; sentAt = Date.now(); room.send({ t: 'ask', text: draft || IDEAS[0], provider: p.id }); draw(); };
           pick.appendChild(b);
         });
@@ -194,7 +195,7 @@
       var who = names[chat.pid], st = status(t, chat, who), news = t.step === 'ruled' || mood;
       if (news) main.appendChild(st);                                             // an objection or money back is the news: it goes above the chat
       main.appendChild(el('div', 'bubble q', chat.text));
-      if (chat.answer) { var a = el('div', 'bubble a'); a.appendChild(el('b', '', who)); a.appendChild(el('span', '', chat.answer)); main.appendChild(a); }
+      if (chat.answer) { var a = el('div', 'bubble a p' + chat.pid); a.appendChild(el('b', '', who)); a.appendChild(el('span', '', chat.answer)); main.appendChild(a); }
       if (!news) main.appendChild(st);
     }
     if (inCourt && t.step === 'ruled') main.appendChild(jury(t, c, k));

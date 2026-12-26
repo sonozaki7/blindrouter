@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <title>BlindRouter - big screen</title>
+<link rel="stylesheet" href="/routers.css">
 <style>
   :root { --bg:#faf6ee; --panel:#fff; --ink:#191714; --soft:#7b7266; --line:#e9e1d4; --ok:#0c9767; --okbg:#e4f5ed; --bad:#e0412c; --badbg:#fdeae6; --glow:rgba(224,65,44,.28);
           --shadow:0 1px 0 rgba(40,30,10,.03), 0 18px 40px -26px rgba(60,40,10,.35); }
@@ -63,7 +64,7 @@
   .chip.new { animation:rise .45s cubic-bezier(.2,.8,.2,1); }
   .empty { color:var(--soft); font-size:.95rem; }
   .card.cheat { flex-grow:2.3; border-color:var(--bad); box-shadow:0 0 0 .4rem var(--glow), 0 0 5rem -1rem var(--glow); }
-  .card.cheat .av { background:var(--bad); color:#fff; } .card.cheat .tag { color:var(--bad); }
+  .card:not(.cheat) { border-top:.4rem solid var(--rc); } .card.cheat .tag { color:var(--bad); }
   .card.dim { opacity:.6; } .card.cleared { border-color:var(--line); box-shadow:var(--shadow); }
   .rows { display:flex; flex-direction:column; gap:.45rem; overflow:hidden; flex:1; min-height:0; }
   .vr { display:flex; flex-wrap:wrap; align-items:center; gap:.2rem 1.4rem; padding:.7rem 1rem; border-radius:.9rem; background:var(--badbg); font-size:1.3rem; }
@@ -102,6 +103,7 @@
   #note { color:var(--bad); font-weight:700; font-size:.95rem; }
   #host button { display:none; width:2.6rem; height:2.3rem; border:1.5px solid var(--line); border-radius:.6rem; background:var(--panel); color:var(--ink); cursor:pointer; font-size:1.05rem; align-items:center; justify-content:center; }
   body.host #host button { display:inline-flex; } #host button:hover { border-color:var(--ink); } #host button:focus-visible { outline:3px solid var(--ok); outline-offset:2px; }
+  #real[hidden] { display:none !important; } #real { width:auto !important; padding:0 .7rem; font-size:.8rem !important; } #real.low { color:var(--bad); border-color:var(--bad) !important; }
   #next { background:var(--ink) !important; color:var(--bg) !important; border-color:var(--ink) !important; width:3.6rem !important; }
   #dot { width:.6rem; height:.6rem; border-radius:50%; background:#bbb; flex:none; } #dot.live { background:var(--ok); } #dot.slow { background:#f2a33a; } #dot.reconnecting { background:var(--bad); }
   /* a small laptop window: the status line at the bottom may take two lines, so nothing of it is cut */
@@ -152,6 +154,7 @@
   <span id="dot" title="Connection"></span>
   <span id="chain" class="mono" title="Under the hood: every step, as the chain sees it (T)"></span>
   <span id="note" role="status"></span>
+  <button id="real" title="" aria-label="Real AI chats left" hidden></button>
   <button id="bots" title="Add 6 pretend phones (P)" aria-label="Add 6 pretend phones"></button>
   <button id="reset" title="Start again (R)" aria-label="Start again"></button>
   <button id="next" title="Next step (Space)" aria-label="Next step"></button>
@@ -214,12 +217,23 @@
     sureUntil = 0; room.send({ t: 'reset' });
   }
   $('reset').onclick = again;
+  // How many chats the real AI still takes. Only the host sees it, and only the host can fill it up again.
+  function real(t) {
+    if (!document.body.classList.contains('host')) return;
+    fetch('/api/host' + location.search, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: t }) }).then(function (r) { return r.json(); }).then(function (x) {
+      var b = $('real'), n = x.real; b.hidden = !n; if (!n) return;
+      b.textContent = 'AI ' + n.left; b.className = n.left < 30 ? 'low' : '';
+      b.title = n.left + ' real DeepSeek chats left. ' + n.today + ' of ' + n.day + ' used today. Press F to fill up to ' + n.of;
+    }).catch(function () {});
+  }
+  $('real').onclick = function () { real('fill'); }; setInterval(function () { real('real'); }, 5000); setTimeout(function () { real('real'); }, 800);
   document.addEventListener('keydown', function (e) {
     if (!document.body.classList.contains('host') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === ' ') { e.preventDefault(); if (!e.repeat) go(); return; }
     if (e.repeat) return;
     if (e.key === 'p' || e.key === 'P') room.send({ t: 'bots' });
     if (e.key === 'r' || e.key === 'R') again();
+    if ((e.key === 'f' || e.key === 'F') && !$('real').hidden) real('fill');
     if (e.key === 't' || e.key === 'T') window.open('/tech.html', 'trip-tech');
   });
   // An entrance animation plays once per person and state, not on every redraw.
@@ -247,9 +261,9 @@
 
   function card(t, p, step) {
     var isC = t.cheater === p.id, small = step === 'court' || step === 'ruled';
-    var c = el('div', 'card' + (isC ? (p.status === 'cleared' ? ' cleared' : ' cheat') : t.cheater ? ' dim' : ''));
+    var c = el('div', 'card p' + p.id + (isC ? (p.status === 'cleared' ? ' cleared' : ' cheat') : t.cheater ? ' dim' : ''));
     c.setAttribute('data-card', p.name);
-    var hd = el('div', 'hd'); hd.appendChild(el('div', 'av', p.name.charAt(0))); hd.appendChild(el('h2', '', p.name));
+    var hd = el('div', 'hd'); hd.appendChild(el('div', 'av p' + p.id, p.name.charAt(0))); hd.appendChild(el('h2', '', p.name));
     c.appendChild(hd);
     var hits = p.people.filter(function (x) { return x.billed > x.tokens; });
     var ten = hits.every(function (x) { return x.billed === 10 * x.tokens; });                  // the money held for a chat can cap a padded bill below ten times

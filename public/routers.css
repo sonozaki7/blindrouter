@@ -1,0 +1,4 @@
+/* One fixed colour for each example router, the same on every page: Alder turquoise, Birch purple, Cedar amber. Green and red are kept for "fine" and "overcharged". */
+:root { --r1:#1fa9c4; --r2:#8d43b0; --r3:#f3a71c; }
+.p1 { --rc:var(--r1); --on:#191714; } .p2 { --rc:var(--r2); --on:#fff; } .p3 { --rc:var(--r3); --on:#191714; }
+.av.p1, .av.p2, .av.p3 { background:var(--rc); color:var(--on); }
