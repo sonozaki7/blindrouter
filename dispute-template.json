@@ -14,7 +14,7 @@
       "description": "For every objected chat, the bill is equal to or lower than the token count on a valid receipt signed by the router. The router keeps its deposit and is paid for these chats."
     }
   ],
-  "policyURI": "/ipfs/QmYoUzD34KVAP5VX1iXyMmGhVKgR1LgxfpemhakqxFScW5",
+  "policyURI": "/ipfs/QmUuwPUsmcPUwJUEjfzSFuuJkiKysh4Fwp3MDBMSVjXVKn",
   "frontendUrl": "https://blindrouter.qolso.com",
   "arbitratorChainID": "421614",
   "arbitratorAddress": "0xE8442307d36e9bf6aB27F1A009F95CE8E11C3479",
