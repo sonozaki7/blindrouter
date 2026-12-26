@@ -17,7 +17,8 @@
 const crypto = require('crypto'), path = require('path'), fs = require('fs');
 const { fork } = require('child_process');
 
-const KEEP_MS = 6 * 3600 * 1000, KEEP_MAX = 600, ACCOUNTS_MAX = 400, AT_ONCE = 6, WAITING_MAX = 12, PER_MINUTE = 40, LOOK_MS = 1500;   // LOOK_MS: a moment to read each step of a dispute
+const KEEP_MS = 6 * 3600 * 1000, KEEP_MAX = 600, ACCOUNTS_MAX = 2000, AT_ONCE = 6, PROOFS = 3, WAITING_MAX = 12, PER_MINUTE = 40, LOOK_MS = 1500;   // PROOFS: shared connections at the same time, out of the server's four, so one is always free for the show. LOOK_MS: a moment to read each step of a dispute
+const BILL_SECONDS = Number(process.env.SITE_BILL_SECONDS) || 300;                // a router that has not billed by then gives the held money back
 const START = '1', TOP_MAX = 100, ACCOUNT_MAX = 500;                              // what a new account starts with, the most in one payment, the most in one account
 const random = () => crypto.randomBytes(16).toString('hex');
 
@@ -25,7 +26,8 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   const { ethers, PROVIDERS, I, METER, HOLD, PRICE } = x, WEI = ethers.WeiPerEther, BOND = 10n * WEI;
   const DESK = JSON.parse(fs.readFileSync(path.join(__dirname, 'chain/CreditDesk.json'), 'utf8')), U = new ethers.Interface(DESK.usdc.abi), D = new ethers.Interface(DESK.desk.abi);
   const chats = new Map(), accounts = new Map(), record = {}, recent = [];
-  let running = 0, realUsed = 0, era = 0, desk = null; const line = [];
+  let running = 0, proving = 0; const proofLine = [];
+  let realUsed = 0, era = 0, desk = null; const line = [];
   for (const p of PROVIDERS) record[p.id] = { chats: 0, matched: 0, lost: 0, tokens: 0, sec: 0, receipts: 0, words: 0, bytes: 0 };
   const cheat = () => { const p = x.pick('Cedar'); return p && !p.real ? p : PROVIDERS.find(q => !q.real); };
   const REAL_MAX = Math.floor(x.realMax / 2);                                     // at most half of the real chats go to the website, so the show always has its own
@@ -41,15 +43,17 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   async function fill() {                                                         // the chain's own play accounts never run dry
     for (const who of [x.HELPER(), ...PROVIDERS.map(p => x.ROUTER(p.id))]) if (BigInt(await x.rpc('eth_getBalance', [who, 'latest'])) < 3000n * WEI) await x.rpc('anvil_setBalance', [who, '0x' + (10000n * WEI).toString(16)]);
   }
+  // An account that is used moves to the end of the list.
+  function known(key) { const a = accounts.get(String(key || '')); if (a) { a.seen = Date.now(); accounts.delete(a.key); accounts.set(a.key, a); } return a; }
   function account(key) {
     sameChain();
-    const old = accounts.get(String(key || '')); if (old) { old.seen = Date.now(); return old; }
-    for (const [k, a] of accounts) if (accounts.size >= ACCOUNTS_MAX || Date.now() - a.seen > KEEP_MS) accounts.delete(k);
+    const old = known(key); if (old) return old;
+    for (const [k, a] of accounts) if (accounts.size >= ACCOUNTS_MAX || Date.now() - a.seen > KEEP_MS) accounts.delete(k);   // whoever was away the longest goes first
     const a = { key: random(), person: ethers.getAddress('0x' + crypto.randomBytes(20).toString('hex')), contract: null, credits: ethers.parseEther(START), added: 0n, refunded: 0n, spent: 0n, nextId: 0, seen: Date.now(), log: [] };
     accounts.set(a.key, a);
     a.ready = (async () => {
       await fill();
-      a.contract = (await x.onChain(x.HELPER(), null, METER.bytecode + I.encodeDeploy([x.APP(), x.VOTE(), 24 * 3600, 2, 7 * 24 * 3600]).slice(2))).contractAddress;
+      a.contract = (await x.onChain(x.HELPER(), null, METER.bytecode + I.encodeDeploy([x.APP(), x.VOTE(), BILL_SECONDS, 2, 7 * 24 * 3600]).slice(2))).contractAddress;
       for (const p of PROVIDERS) if (p !== cheat()) await write(a, x.ROUTER(p.id), 'pledge', [p.id, ethers.id(x.pledgeText(p)), PRICE], BOND);
       a.nextId = PROVIDERS.length + 1;
       await x.rpc('anvil_impersonateAccount', [a.person]);                        // this server signs for the visitor's test wallet. In the real thing that is their own wallet
@@ -72,7 +76,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   }
   // Three ways to pay in. Each one ends with the contract's own function "fund", so the credits lie in the contract and not with us.
   async function addCredits(a, method, dollars) {
-    await a.ready;
+    await a.ready; await fill();
     const amount = BigInt(Math.round(dollars * 100)) * WEI / 100n, steps = [];
     const step = (text, rc) => { steps.push({ text, tx: rc.transactionHash }); return rc; };
     let last;
@@ -120,17 +124,19 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   async function play(c, a) {
     const p = PROVIDERS[c.pid - 1], padded = p === cheat();
     // 1. the router's deposit lies in the visitor's contract, and a little of the credits is held, before a byte is sent
-    await a.ready; c.contract = a.contract;
+    await a.ready; await fill(); c.contract = a.contract;
     const call = (from, fn, args) => write(a, from, fn, args);
     let id = p.id;
     if (padded) { id = a.nextId++; if (id > 255) throw new Error('no free router number in this contract'); await write(a, x.ROUTER(p.id), 'pledge', [id, ethers.id(x.pledgeText(p)), PRICE], BOND); }
-    const label = c.label = x.newLabel(), key = ethers.id(label);
+    const label = c.label = x.newLabel(), key = c.chain = ethers.id(label);
     c.tx.held = (await call(x.APP(), 'openFor', [key, a.person, id, HOLD])).transactionHash; await refresh(a);
     // 2. the chat, over the shared connection, through this router's own tunnel
     c.state = 'sending';
-    const pipe = await tunnel(p);
-    let sent;
+    if (proving >= PROOFS) await new Promise(r => proofLine.push(r));
+    proving++;
+    let pipe = null, sent;
     try {
+      pipe = await tunnel(p);
       const via = Object.create(p, { port: { value: pipe.port } });                 // the same router (its notary, its key), only the door of the tunnel differs
       sent = await x.deliver(via, x.bodyFor(p, label, c.text), label);
       const words = x.wordsOf(sent.answer); if (!words) throw new Error('no answer came back');
@@ -138,9 +144,9 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
       if (saw) c.saw = { bytes: saw.bytes, words: saw.words, sample: saw.long || saw.sample, sees: saw.sees };
       if (saw) { record[p.id].words += saw.words; record[p.id].bytes += saw.bytes; }
       c.answer = words;
-    } finally { pipe.stop(); }
+    } finally { if (pipe) pipe.stop(); proving--; const next = proofLine.shift(); if (next) next(); }
     const r = record[p.id]; c.tokens = sent.tokens || null; r.chats++;
-    if (!sent.receipt) { c.state = 'unbilled'; return; }                            // no receipt, no pay. The held money goes back by the contract's own rule after a day
+    if (!sent.receipt) { c.state = 'unbilled'; return; }                            // no receipt, no pay. The held money goes back, see giveBack
     r.receipts++; r.tokens += c.tokens; r.sec += sent.sec;
     c.receipt = { hash: ethers.keccak256(sent.receipt), bytes: sent.receipt.length, sec: Math.round(sent.sec * 10) / 10, text: sent.text || null };
     c.state = 'answered'; await x.sleep(LOOK_MS);
@@ -175,6 +181,18 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     await refresh(a); r.lost++; c.state = 'refunded';
   }
 
+  // A chat that was never billed: once the router's time to bill is over, the contract lets anyone send the held money back into the credits.
+  async function giveBack(c, a) {
+    if (!c.tx.held || c.closed || c.billed) return;
+    await x.sleep((BILL_SECONDS + 1) * 1000);
+    for (let i = 0; ; i++) {
+      if (era !== x.era()) return;
+      try { c.tx.back = (await write(a, x.HELPER(), 'giveBack', [c.chain])).transactionHash; break; }
+      catch (e) { if (i >= 5) { console.error('held money could not go back: ' + e.message.slice(0, 120)); return; } await x.sleep(2000); }
+    }
+    c.closed = true; note(a, 'back', HOLD, c.tx.back, { route: PROVIDERS[c.pid - 1].name, chat: c.id }); await refresh(a);
+  }
+
   setInterval(() => { for (const [id, c] of chats) if (Date.now() - c.at > KEEP_MS) chats.delete(id); for (const [k, a] of accounts) if (Date.now() - a.seen > KEEP_MS) accounts.delete(k); }, 600000).unref();
 
   const busy = () => { const now = Date.now(); while (recent.length && now - recent[0] > 60000) recent.shift(); return !x.ready() ? 'The test chain is starting. Try again in a few seconds.' : recent.length >= PER_MINUTE || line.length >= WAITING_MAX ? 'Many people are here right now. Try again in a minute.' : null; };
@@ -185,6 +203,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     const no = busy(); if (no) return { error: no };
     if (p.real && !realLeft()) return { error: 'The real AI behind ' + p.name + ' has had all its demo chats. Pick a demo model.' };
     const a = account(key), now = Date.now();
+    if (a.busy) return { error: 'A payment is still running. Try again in a moment.' };
     if (a.credits < HOLD) return { error: 'Not enough credits. Add some first.', credits: true };
     if (p.real) { realUsed++; x.countReal(); }
     recent.push(now);
@@ -198,6 +217,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
         console.error('website chat through ' + p.name + ' failed at "' + c.state + '": ' + String(e.message).slice(0, 120));
         c.failed = c.answer ? 'The answer came, but the money step did not finish. The router was not paid.' : 'No answer came back. Nothing was paid.'; c.state = 'failed';
       } finally { running--; const next = line.shift(); if (next) next(); }
+      giveBack(c, a).catch(() => {});
     };
     if (running < AT_ONCE) go(); else line.push(go);
     return { id: c.id, key: a.key };
@@ -215,7 +235,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
       const p = url.pathname, key = String(req.headers['x-account'] || ''), post = req.method === 'POST', get = req.method === 'GET';
       const slow = (job, a) => { if (a.busy) return h.json(res, { error: 'One payment at a time.' }, 429); a.busy = true; job().then(more => h.json(res, Object.assign(accountView(a), more)), e => { console.error('a website payment failed: ' + e.message.slice(0, 120)); h.json(res, { error: 'That did not go through. Nothing was taken.' }, 500); }).finally(() => { a.busy = false; }); };
       if (get && p === '/api/routes') { h.json(res, routes()); return true; }
-      if (get && p === '/api/account') { sameChain(); const a = accounts.get(key); if (a) a.seen = Date.now(); h.json(res, accountView(a)); return true; }
+      if (get && p === '/api/account') { sameChain(); const a = known(key); h.json(res, accountView(a)); return true; }
       if (post && p === '/api/credits') {
         h.body(req, res, b => {
           const amount = Math.round(Number(b.amount) * 100) / 100, no = busy();
@@ -229,7 +249,7 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
       }
       if (post && p === '/api/cashout') { const a = accounts.get(key); if (!a) h.json(res, { error: 'No credits here yet.' }, 400); else slow(async () => { await cashOut(a); }, a); return true; }
       if (post && p === '/api/chat') { h.body(req, res, b => { const r = start(b, key); h.json(res, r, r.error ? 429 : 200); }); return true; }
-      if (get && p === '/api/chat') { const c = chats.get(url.searchParams.get('id') || ''); if (c) h.json(res, view(c)); else h.json(res, { error: 'This chat is not here any more.' }, 404); return true; }
+      if (get && p === '/api/chat') { const c = chats.get(url.searchParams.get('id') || ''); if (c && c.key === key) h.json(res, view(c)); else h.json(res, { error: 'This chat is not here any more.' }, 404); return true; }
       return false;
     },
   };

@@ -99,7 +99,7 @@
       el('div', 'acts', [go, link('btn line', '/credits', [ic('plus'), 'Add credits'])]), el('ul', 'stats', [stat(words, 'words read by a router'), stat(usd(info.deposit), 'deposit behind every bill'), stat(usd(info.start), 'free test credit')])]),
       el('div', 'stage', [box, warn()])]));
     var fact = function (i, b, t) { return el('li', '', [ic(i), el('span', '', [el('b', '', b), el('span', '', t)])]); };
-    w.appendChild(el('ul', 'facts', [fact('eyeoff', 'Reads 0 words', 'The router holds only half of the key to your chat.'), fact('bill', 'No receipt, no pay', 'Your credits move only against a signed receipt.'), fact('coins', 'Overcharged? Money back', 'Your app objects by itself. The router\'s deposit pays.')]));
+    w.appendChild(el('ul', 'facts', [fact('eyeoff', 'Reads 0 words', 'The router holds only half of the key to your chat.'), fact('bill', 'No receipt, no pay', 'A router is paid only against a signed receipt.'), fact('coins', 'Overcharged? Money back', 'Your app objects by itself. The router\'s deposit pays.')]));
     w.appendChild(el('section', '', [el('div', 'head', [el('div', '', [el('h2', 'h', 'Every router puts money behind its bill'), el('p', '', 'Same price list as anywhere. Plus what a router loses if it cheats.')]), link('more', '/models', ['All models', ic('right')])]),
       el('div', 'three', info.routes.map(function (r) { var x = r.record; return link('card mini', '/model?r=' + r.id, [av(r, true), el('span', '', [el('b', '', model(r).name), el('small', '', model(r).slug)]), el('span', 'right num', [perM() + ' / 1M', el('small', x.lost ? 'down' : 'up', x.lost ? x.lost + ' caught' : x.matched ? x.matched + ' matched' : '')])]); }))]));
     var img = el('img'); img.src = '/how.svg'; img.alt = 'Your app and the router each hold half the key of one connection to the AI company. The router signs a receipt that shows only the token count. If the bill matches, it is paid. If it is higher, a jury rules and the router loses its deposit.'; img.width = 1600; img.height = 860; img.loading = 'lazy';
@@ -178,7 +178,7 @@
   function activity() {
     document.title = 'Activity - BlindRouter';
     var w = el('div', 'wrap desk'), sum = function (f) { return mine.reduce(function (a, c) { return a + (f(c) || 0); }, 0); }, box = function (s, b) { return el('div', 'card num', [el('small', '', s), el('b', '', b)]); };
-    w.appendChild(el('div', 'head', el('div', '', [el('h1', 'title', 'Activity'), el('p', '', 'Every chat has a receipt. The bill stands next to what was really used.')]))); main.appendChild(w);
+    w.appendChild(el('div', 'head', el('div', '', [el('h1', 'title', 'Activity'), el('p', '', 'The bill of every chat, next to what its receipt shows.')]))); main.appendChild(w);
     if (!mine.length) { w.appendChild(el('div', 'card empty', [el('p', 'muted', 'Your first chat puts a receipt here.'), link('btn main', '/chat', 'Start a chat')])); return; }
     w.appendChild(el('div', 'four', [box('Spent', usd(purse.spent)), box('Tokens used', sum(function (c) { return c.tokens; }).toLocaleString('en')), box('Overcharged bills caught', sum(function (c) { return c.state === 'refunded' ? 1 : 0; })), box('Paid back to you', usd(purse.refunded))]));
     var last = mine.filter(function (c) { return c.tokens && c.billed; }).slice(-14), top = Math.max.apply(null, last.map(function (c) { return c.billed; }).concat(1));
@@ -202,8 +202,8 @@
     document.title = 'Credits - BlindRouter';
     var way = 'card', amount = 10, left = el('div', 'card pad purse'), right = el('div', 'card pad'), log = el('div'), busy = false, oops = el('p', 'oops'), done = el('div');
     var WAYS = [['card', 'card', 'Card', 'test card'], ['usdc', 'dollar', 'USDC', 'stablecoin'], ['crypto', 'gem', 'ETH', 'other crypto']];
-    main.appendChild(el('div', 'wrap desk', [el('div', 'head', [el('div', '', [el('h1', 'title', 'Credits'), el('p', '', 'Your money lies in a contract, not with us. A router gets it only against a receipt.')]), el('span', 'tag sun', 'Demo: test money')]), el('div', 'pay', [left, right]),
-      el('section', '', [el('div', 'head', el('h2', 'title', 'Where your money goes')), el('ol', 'card flow', [flow('plus', 'You add credits', 'They go into your own contract.'), flow('lock', usd(info.hold) + ' is held per chat', 'Before a word is sent. The most one chat can cost.'), flow('bill', 'Receipt in, fee out', 'The router gets what its receipt shows. The rest comes back at once.'), flow('coins', 'Bill too high? Money back', 'What was held, plus a share of the router\'s deposit.')])]),
+    main.appendChild(el('div', 'wrap desk', [el('div', 'head', [el('div', '', [el('h1', 'title', 'Credits'), el('p', '', 'Your credits lie in a contract. A router is paid from them only against a receipt. In this demo our server signs for your test wallet.')]), el('span', 'tag sun', 'Demo: test money')]), el('div', 'pay', [left, right]),
+      el('section', '', [el('div', 'head', el('h2', 'title', 'Where your money goes')), el('ol', 'card flow', [flow('plus', 'You add credits', 'They go into your own contract.'), flow('lock', usd(info.hold) + ' is held per chat', 'Before a word is sent. The most one chat can cost.'), flow('bill', 'Receipt in, fee out', 'The router gets what its receipt shows. The rest comes back.'), flow('coins', 'Bill too high? Money back', 'What was held, plus a share of the router\'s deposit.')])]),
       log, el('details', '', [el('summary', '', 'With real money, how would this work?'), real()])]));
     function flow(i, b, t) { return el('li', '', [ic(i), el('b', '', b), el('span', '', el('span', '', t))]); }
     function real() {
@@ -213,11 +213,11 @@
     function drawLeft() {
       left.textContent = ''; var row = function (t, v, cls) { return el('div', '', [el('dt', '', t), el('dd', 'num ' + (cls || ''), v)]); };
       left.appendChild(el('span', 'muted', 'Your credits')); left.appendChild(el('b', 'big num', usd(purse.credits)));
-      left.appendChild(el('p', 'fine', purse.contract ? 'Read from the contract just now.' : 'A gift to start with. Your contract opens with your first chat or payment.'));
+      left.appendChild(el('p', 'fine', purse.contract ? 'Read from the contract after every payment and chat.' : 'A gift to start with. Your contract opens with your first chat or payment.'));
       var dl = el('dl', '', [row('Held for running chats', usd(purse.held)), row('Paid to routers', usd(purse.spent)), row('Paid back to you', usd(purse.refunded))]);
       if (purse.contract) { dl.appendChild(row('Your contract', purse.contract, 'mono')); dl.appendChild(row('Your test wallet', purse.wallet, 'mono')); }
       left.appendChild(dl);
-      if (purse.contract && Number(purse.credits) > 0) { var b = tip(button('btn line wide', 'Take it all out', function () { b.disabled = true; web('POST', '/api/cashout', {}).then(function (a) { if (a.error) { oops.textContent = a.error; b.disabled = false; return; } purse = a; showPurse(); drawLeft(); drawLog(); }); }), 'Unused credits stay yours: the contract pays them to your wallet'); left.appendChild(b); }
+      if (purse.contract && Number(purse.credits) > 0) { var b = tip(button('btn line wide', 'Take it all out', function () { b.disabled = true; web('POST', '/api/cashout', {}).then(function (a) { if (a.error) { oops.textContent = a.error; b.disabled = false; return; } purse = a; showPurse(); drawLeft(); drawLog(); }); }), 'Unused credits stay yours: the contract pays them to your test wallet'); left.appendChild(b); }
     }
     function drawRight() {
       right.textContent = ''; var ways = el('div', 'ways'); ways.setAttribute('role', 'radiogroup'); ways.setAttribute('aria-label', 'Pay with');
@@ -237,7 +237,7 @@
       }
       [el('h2', 'title', 'Add credits'), ways, sums, part, pay, oops, done, el('p', 'fine', way === 'card' ? 'The card fields are locked on purpose. Real cards are not accepted here.' : 'Never send real coins: this wallet exists only on our test chain.')].forEach(function (k, i) { if (i === 1) k.style.marginTop = '16px'; right.appendChild(k); }); paint();
     }
-    var KIND = { start: ['Welcome credit', 'up', '+'], topup: ['Credits added', 'up', '+'], chat: ['Chat', '', '−'], refund: ['Overcharged, paid back', 'up', '+'], cashout: ['Taken out to your wallet', '', '−'] }, BY = { card: 'test card', usdc: 'test USDC', crypto: 'test ETH' };
+    var KIND = { start: ['Welcome credit', 'up', '+'], topup: ['Credits added', 'up', '+'], chat: ['Chat', '', '−'], refund: ['Overcharged, paid back', 'up', '+'], cashout: ['Taken out to your test wallet', '', '−'], back: ['No bill came, hold given back', 'up', '+'] }, BY = { card: 'test card', usdc: 'test USDC', crypto: 'test ETH' };
     function drawLog() {
       log.textContent = ''; if (!purse.log.length) return; var b = el('tbody');
       purse.log.slice().reverse().forEach(function (l) { var k = KIND[l.kind]; b.appendChild(el('tr', '', [kv('Time', clock(l.at), 'num'), el('td', '', [el('b', '', k[0]), el('span', 'muted', l.method ? ' with ' + BY[l.method] : l.route ? ' through ' + l.route : '')]), kv('Transaction', short(l.tx), 'mono'), kv('Amount', el('span', k[1] + ' strong', k[2] + usd(l.amount)), 'r num')])); });

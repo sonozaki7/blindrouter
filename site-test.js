@@ -1,8 +1,8 @@
 'use strict';
 // site-test.js: the website for one visitor (solo.js, public/site.*): credits in and out, an honest bill, a padded bill, and that the show does not notice.
-// Run: node site-test.js   (about 20 seconds; own server on 41620 to 41631 and pretend AI companies only)
-const { spawn } = require('child_process');
-const PORT = 41620, BASE = 'http://127.0.0.1:' + PORT, SECRET = 'zebra salary ninety', sleep = ms => new Promise(r => setTimeout(r, ms));
+// Run: node site-test.js   (about 40 seconds; own server on 41620 to 41631 and pretend AI companies only)
+const { spawn, execFileSync } = require('child_process');
+const PORT = 41620, BASE = 'http://127.0.0.1:' + PORT, BILL = 15, SECRET = 'zebra salary ninety', sleep = ms => new Promise(r => setTimeout(r, ms));
 let n = 0, failed = 0, out = '', child = null;
 const check = (ok, what, extra) => { n++; if (!ok) failed++; console.log((ok ? '  ok    ' : '  FAIL  ') + what + (ok || extra === undefined ? '' : '   -> ' + JSON.stringify(extra))); };
 const get = async (p, h) => { const r = await fetch(BASE + p, { headers: h || {} }); return { status: r.status, text: await r.text() }; };
@@ -15,7 +15,7 @@ function visitor() {
 }
 const near = (a, b) => Math.abs(Number(a) - b) < 1e-9;
 (async () => {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), CHAIN_PORT: String(PORT + 1), CHEAT: 'Cedar', HOST: '127.0.0.1', COURT: '', REAL: '', ZKTLS: '', HOST_CODE: 'abc-host', PUBLIC_URL: 'https://blindrouter.example' }); delete env.DEEPSEEK_API_KEY;
+  const env = Object.assign({}, process.env, { PORT: String(PORT), CHAIN_PORT: String(PORT + 1), CHEAT: 'Cedar', HOST: '127.0.0.1', COURT: '', REAL: '', ZKTLS: '', HOST_CODE: 'abc-host', SITE_BILL_SECONDS: String(BILL), PUBLIC_URL: 'https://blindrouter.example' }); delete env.DEEPSEEK_API_KEY;
   child = spawn(process.execPath, ['server.js'], { cwd: __dirname, env }); child.stdout.on('data', d => { out += d; }); child.stderr.on('data', d => { out += d; });
   for (let i = 0; i < 150 && !/is ready/.test(out); i++) await sleep(200);
   const showOf = async () => { const t = JSON.parse((await get('/api/state')).text).trip; return [t.step, t.asked, t.show, t.contract].join(); }, before = await showOf();
@@ -37,11 +37,19 @@ const near = (a, b) => Math.abs(Number(a) - b) < 1e-9;
   check(near(o.credits, 0) && o.log.slice(-1)[0].kind === 'cashout', 'all unused credits can be taken out', o.credits);
   check(/Not enough credits/.test((await ann.ask(2, 'Hello?')).error || ''), 'without credits no chat is sent');
   const b = await ben.account(); check(near(b.credits, 1) && b.log.length === 0 && !b.contract, 'another visitor sees none of this');
+  await ben.web('POST', '/api/credits', { method: 'card', amount: 1 });
   const pair = await Promise.all([ben.ask(3, 'one'), ben.ask(3, 'two'), ben.ask(2, 'three')]); check(pair[0].state === 'refunded' && pair[1].state === 'refunded' && pair[2].state === 'paid', 'three chats of one visitor at the same time', pair.map(c => c.state));
   const open = (await Promise.all(['/api/state', '/api/routes', '/api/case', '/api/tech', '/api/account'].map(p => get(p, far)))).map(r => r.text).join('');
   check(!open.includes('zebra') && !open.includes(fair.answer) && !open.includes(ann.key), 'no open list shows a chat, an answer or an account number');
   check((await get('/api/chat?id=' + '0'.repeat(32))).status === 404, 'a guessed chat number finds nothing');
+  check((await ann.web('GET', '/api/chat?id=' + bad.id)).status === 200 && (await ben.web('GET', '/api/chat?id=' + bad.id)).status === 404 && (await get('/api/chat?id=' + bad.id)).status === 404, 'somebody else\'s chat stays closed, even with its number');
+  // Birch's notary stops: the chat is answered, nobody is paid, and the held money comes back by itself
+  const pids = execFileSync('pgrep', ['-f', 'trip-zktls notary --listen 127.0.0.1:' + (PORT + 10) + ' ']).toString().trim().split('\n'); pids.forEach(p => process.kill(Number(p)));
+  await sleep(500); const cy = visitor(), none = await cy.ask(2, 'No receipt here?'), held = await cy.account();
+  check(pids.length === 1 && none.state === 'unbilled' && !!none.answer && !none.receipt && near(held.credits, 0.999) && near(held.held, 0.001), 'no receipt, no pay: the answer came, the money is only held', [none.state, held.credits, held.held]);
+  let back; for (const end = Date.now() + (BILL + 12) * 1000; Date.now() < end; await sleep(500)) { back = await cy.account(); if (near(back.credits, 1)) break; }
+  check(near(back.credits, 1) && near(back.held, 0) && back.log.slice(-1)[0].kind === 'back', 'and it comes back when the router\'s time to bill is over', [back.credits, back.held]);
   const after = await showOf(); check(before === after && /^ask,0,/.test(after), 'the show next door did not notice', [before, after]);
-  check(!/Error|failed/.test(out), 'the server printed no error', out.slice(-300));
+  check(!/Error|failed|could not/.test(out), 'the server printed no error', out.slice(-300));
   console.log(failed ? '\nFAILED: ' + failed + ' of ' + n + ' checks' : '\nALL ' + n + ' CHECKS PASSED');
 })().catch(e => { console.error('FAIL', e, out.slice(-400)); failed++; }).finally(async () => { if (child) await new Promise(r => { child.once('exit', r); child.kill(); setTimeout(r, 4000); }); process.exit(failed ? 1 : 0); });
