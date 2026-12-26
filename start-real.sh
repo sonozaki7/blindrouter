@@ -4,9 +4,10 @@
 # The key is handed on inside the environment only: it is never printed and never written to a file.
 #   REAL=Alder        which router (default Alder)       PORT=41160 the show's port      LAN=1 phones on the same Wi-Fi can join
 #   ./start-real.sh stop      stops it again
+export PATH="$PATH:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"   # the vault tool starts us with a bare PATH
 cd "$(dirname "$0")" || exit 1
 PORT="${PORT:-41160}"; LOG="/tmp/blindrouter-$PORT.log"; PIDF="/tmp/blindrouter-$PORT.pid"
-NODE="$(command -v node || ls -d "$HOME"/.nvm/versions/node/*/bin/node 2>/dev/null | tail -1)"
+NODE="$(command -v node || ls -d "$HOME"/.nvm/versions/node/v22*/bin/node /opt/homebrew/bin/node 2>/dev/null | head -1)"
 export PATH="$HOME/.foundry/bin:$(dirname "$NODE"):$PATH"
 if [ "${1:-}" = stop ]; then
   [ -s "$PIDF" ] && kill "$(cat "$PIDF")" 2>/dev/null && echo "Stopped." || echo "It was not running."

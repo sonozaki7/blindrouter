@@ -1,96 +1,47 @@
 # BlindRouter
 
-**Like OpenRouter, but it cannot read your chats.** The router is paid only for chats it could not read, and its own signed receipt convicts it if it pads the bill.
+**An AI router that cannot read your chats, and is paid only against a receipt that keeps its bill honest.**
 
-(OpenRouter is named here as the best-known example of a router. It has no part in this project.)
+![A whole show in 24 seconds: big screen and one phone. A person asks, Cedar bills 310 tokens where its receipt says 31, the phone objects, the room votes, the money comes back.](docs/show.gif)
 
-Built on Saturday 26 Dec 2026 for a 24-hour hackathon. Who could cheat, what stops them and what is still trusted: `THREAT-MODEL.md`.
+*One show in 24 seconds (still parts cut out, scripted AI answers): people ask, the routers read 0 words, Cedar bills ten times too much, the phones object, the room rules, the money comes back.*
 
-## The problem
-
-An AI router is a middle service: you send it your chat, and it passes the chat on to one of many AI companies. It is handy, and it reads everything. Even OpenRouter's private mode does: "OpenRouter still sees your request in plaintext before we seal it" (its own blog, 21 Dec 2026).
-
-Hiding the chat from the router makes a second problem: how does a router charge by use for something it cannot see, and why should you believe its bill? BlindRouter solves both with one thing, the receipt.
+| | |
+|---|---|
+| <img src="stage-shots/final/phone-1-answer.png" width="250" alt="Phone: a real answer, and the note that Alder cannot read this chat"> | <img src="stage-shots/final/2-bills.png" width="620" alt="Big screen: Cedar billed more than its receipts show"> |
+| **1. Ask.** A real DeepSeek answer. The router in between saw scrambled bytes. | **2. Bills.** Cedar asks for ten times what its own receipts show. |
+| <img src="stage-shots/final/phone-2-objection.png" width="250" alt="Phone: Cedar billed more than its receipt says, the app objected"> | <img src="stage-shots/final/4-ruled.png" width="620" alt="Big screen: Cedar pays back the people it overcharged"> |
+| **3. Objection.** Your app compares bill and receipt by itself. | **4. Ruling.** Half of Cedar's deposit goes to the people, half is burned. |
 
 ## How it works
 
-1. **Deposit.** A router locks money in a smart contract (a program on a blockchain that holds money by fixed rules), next to its promise: which AI company your chats go to, and which key it signs its receipts with.
-2. **Tab.** Before a chat is sent, a little of your money is held in the contract for that one chat. The router does not get it yet.
-3. **Shared connection.** Your app and the router *together* hold one secure web connection (TLS, the lock of every https site) that goes straight to the AI company. Its key is split in two halves. Your app has one half and writes the text. The router has the other half and carries the scrambled bytes. The router cannot read a word. The AI company changes nothing and sees the router's address, not yours.
-4. **Receipt.** At the end the router signs a receipt. It shows which AI company, a random label, and how many tokens were used (tokens are the pieces of words AI companies charge for). Everything else is blacked out. This is zkTLS, made with the program TLSNotary.
-5. **Bill.** The router bills the chat against that receipt. No receipt, no pay.
-6. **Objection.** Your app compares the bill with the receipt. If the bill is higher, it objects.
-7. **Ruling and payout.** A jury decides (this room, and Kleros, an online jury, on appeal). If the router overcharged, half its deposit goes to the people it overcharged and half is destroyed.
+![Your app and the router each hold half the key. The router signs a receipt that shows only the token count. The contract pays against it, or a jury rules.](docs/how.svg)
 
-Nothing in this is hidden. Knowing the design does not help a cheater.
-
-## Who is who
-
-| In the show | In real life |
-|---|---|
-| **Your app** (played by this laptop for every phone) | An open program on your own phone or laptop |
-| **The routers** Alder, Birch, Cedar | A middle service such as OpenRouter |
-| **The AI company** behind each router | DeepSeek, OpenAI, Anthropic and so on. In the show: scripted stand-ins, and the **real DeepSeek** behind one router when that is switched on |
-| **The jury**: this room | Kleros |
+A **router** passes your chat to an AI company (the best-known one is OpenRouter, which has no part in this project). A **token** is a piece of a word, the unit AI companies charge for. The receipt is made with [TLSNotary](https://github.com/tlsnotary/tlsn). The jury is the room, and [Kleros](KLEROS.md) on appeal.
 
 ## Run it
 
-    node server.js                  # big screen: http://127.0.0.1:41160/
-    CHEAT=Cedar node server.js      # Cedar pads its bills (else one of the three, by chance)
-    node server.js --lan            # phones on the same Wi-Fi join by QR code
+    git clone https://github.com/sonozaki7/blindrouter && cd blindrouter && npm install
+    ./zktls/run.sh                # the receipt program: build it first, see zktls/README.md
+    CHEAT=Cedar node server.js    # open http://127.0.0.1:41160/ then press P and Space
 
-Keys on the big screen: **Space** next step, **P** six pretend phones, **R** start again (twice in the middle of a round), **T** "under the hood".
+Needs Node 22 and [Foundry](https://getfoundry.sh) (a local test chain). No account, no real money.
 
-Needs Node 22, `anvil` (the local test chain from Foundry), `openssl`, and the zkTLS program built in `zktls/` (see `zktls/README.md`). In a fresh copy run `npm install` once. Without the zkTLS program, or with `ZKTLS=0`, chats are still answered and still unreadable for the router, but there are no receipts, so nobody can bill.
+## Still trusted, and still a stand-in
 
-Real DeepSeek behind Alder: `REAL=Alder DEEPSEEK_API_KEY=... node server.js`. The key goes only to the program that opens the connection. It is never written to a file or a log, and it is blacked out in the receipt. Pretend phones never use the real AI. If the first test chat fails, that router falls back to its stand-in and says so.
+- **The AI company reads your chat.** It must, to answer. The router still sees who asks, when and how much.
+- **In this demo** one laptop plays the app and the routers, Cedar's cheating is scripted, and the money is test money. Alder can run on the real DeepSeek; the other AI companies are stand-ins.
+- **Not audited.** TLSNotary is a beta version, and no human expert has reviewed our contracts.
+- **Heavy:** about 55 MB between app and router for one chat.
 
-Other settings: `NAME` (the name on the pages), `JURY_SECONDS=30` (the vote closes by itself), `OBJECT_SECONDS=3` (time to object), `REAL_MAX=150` (most chats to the real AI per start), `MAX_PEOPLE=1000`, `COURT=./kleros-court.mjs` (appeal to Kleros, see `KLEROS.md`). The server uses its port and the eleven after it: +1 chain, +2 to +4 the routers, +6 to +8 the stand-in AI companies, +9 to +11 the routers' notaries (the programs that hold the router's half of the key).
+## Details
 
-## The show (about a minute)
-
-1. **Ask.** People scan, type something private and pick a router. The phone says "Cedar cannot read this chat".
-2. **Bills.** The routers search their own copy of every byte they carried and report 0 words. Then they bill. The two honest ones are paid exactly what their receipts show. One billed ten times too much, and the phones notice by themselves.
-3. **Court.** "Did Cedar pad the bill?" The room votes. The jury sees numbers and receipts, and no chat.
-4. **Ruling.** Cedar pays back the people it overcharged.
-
-## What is real and what is a stand-in
-
-| Part | In this build |
+| | |
 |---|---|
-| Shared connection and receipt | **Real** TLSNotary, two-party computation, for every chat. Version 0.1 beta: its own README says not for production. Not audited |
-| Real AI company | **Real** DeepSeek, unchanged and not asked, when switched on. Otherwise stand-ins with scripted answers |
-| "The router cannot read it" | **Real and searched**: each router keeps every byte, and the test searches those bytes itself |
-| The contract | **Real code** (`chain/src/Meter.sol`) on a test chain inside the laptop. No human expert reviewed it |
-| The jury | Stand-in: the room's vote, carried to the chain by the server. The Kleros appeal runs the real Kleros court code on a local copy |
-| The app | Stand-in: the show server plays it for every phone |
-| The routers' billing | Stand-in: the show server sends each router's bills from that router's own account. The cheating is scripted |
-| Money | Test money on a chain that exists only while the program runs |
+| [DETAILS.md](DETAILS.md) | the steps, what is real and what is a stand-in, settings, all checks |
+| [THREAT-MODEL.md](THREAT-MODEL.md) | who could cheat, and what stops them |
+| [KLEROS.md](KLEROS.md) | the appeal to Kleros, and case 263 on its public test court |
+| [zktls/README.md](zktls/README.md) | the shared connection and its receipt |
+| [SPEC-C.md](SPEC-C.md) | the specification |
 
-## Check it yourself
-
-    ./check-all.sh         # everything below, one line each
-    node test.js           # whole shows with pretend phones, attempts to cheat, helper programs stopped mid-show
-    node meter-test.js     # the contract refuses every wrong or out-of-order call
-    node audit-test.js     # an outside auditor rebuilds the case from the chain alone, and catches lies
-    ./zktls/run.sh         # one receipt made and checked, and forgeries refused
-    node public-test.js    # what a visitor could do if the show had a public web address
-    node fullroom.js       # 150 phones at once
-    node kleros-play.mjs   # the appeal to Kleros on a local copy of its test network
-
-While a show is running, `node audit.js` checks it from outside: every pledge, receipt, bill, objection and payout.
-
-## Honest limits
-
-- **The AI company reads your chat.** It must, to answer. Nothing here stops it from keeping it.
-- **The router still sees** who asks, when, how many bytes, and which AI company.
-- **The account key.** This version cannot let the router add its own account key to a connection it cannot write in, so your app holds a key for the AI company. In the real thing the router would give each person a key with a spending limit.
-- **The chain is public:** who paid which router how much. In the real thing, anonymous credits would hide that.
-- **The contract cannot read a receipt.** Only the receipt's fingerprint is on the chain. That is why there is a jury, and an auditor anybody can run.
-- **It is heavy.** One chat moves about 55 MB between your app and the router, because the key is held together. Fine for a few important chats, not for every message.
-- A silent court favours the router. The full list is in `THREAT-MODEL.md`.
-- No real phone and no real projector has been tried yet.
-
-## What existed before 26 December
-
-Copied from our own kits of 25 December: `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js` (the QR room and the vote), `rude.js` (a filter for rude names), `kleros-kit.mts` (reading the Kleros court). Made by others: TLSNotary, Kleros' contracts, Foundry, ethers. Everything else was written on 26 December, with AI coding agents.
+**Made before the hackathon** (our own kits of 25 December): `roomkit.js`, `qr.js`, `court.js`, `public/room-client.js`, `rude.js`, `kleros-kit.mts`. Everything else of ours was written on 26 December 2026, with AI coding agents. By others: TLSNotary, Kleros, Foundry, ethers.
