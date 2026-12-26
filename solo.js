@@ -30,11 +30,10 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
   const DESK = JSON.parse(fs.readFileSync(path.join(__dirname, 'chain/CreditDesk.json'), 'utf8')), U = new ethers.Interface(DESK.usdc.abi), D = new ethers.Interface(DESK.desk.abi);
   const chats = new Map(), accounts = new Map(), record = {}, recent = [];
   let running = 0;
-  let realUsed = 0, era = 0, desk = null; const line = [];
+  let era = 0, desk = null; const line = [];
   for (const p of PROVIDERS) record[p.id] = { chats: 0, matched: 0, lost: 0, missed: 0, tokens: 0, sec: 0, receipts: 0, words: 0, bytes: 0 };
   const cheat = () => { const p = x.pick('Cedar'); return p && !p.real ? p : PROVIDERS.find(q => !q.real); };
-  const REAL_MAX = Math.floor(x.realMax / 2);                                     // at most half of the real chats go to the website, so the show always has its own
-  const realLeft = () => Math.max(0, Math.min(REAL_MAX - realUsed, x.realMax - x.realUsed()));
+  const realLeft = () => x.real ? x.real.leftSite() : 0;                          // real-budget.js. The agents never get the real AI
   const usd = wei => ethers.formatEther(wei);
   // The test chain was started again (it does that by itself if it ever stops): everything on it is gone, so the accounts are gone too.
   function sameChain() { if (era !== x.era()) { era = x.era(); accounts.clear(); chats.clear(); desk = null; } }
@@ -222,7 +221,8 @@ module.exports = function makeSolo(x) {   // x: what server.js shares, see there
     const a = account(key, body.agent), now = Date.now();
     if (a.busy) return { error: 'A payment is still running. Try again in a moment.' };
     if (a.credits < HOLD) return { error: 'Not enough credits. Add some first.', credits: true };
-    if (p.real) { realUsed++; x.countReal(); }
+    if (p.real && !x.real.mine(a.key)) return { error: 'You have had your ' + x.real.each + ' real AI chats. The demo models work the same way.' };
+    if (p.real) x.real.take(a.key);
     recent.push(now);
     for (const [id, c] of chats) if (now - c.at > KEEP_MS || chats.size >= KEEP_MAX) chats.delete(id);   // the oldest first
     const c = { id: random(), key: a.key, at: now, pid: p.id, real: !!p.real, text, state: 'waiting', tx: {} };

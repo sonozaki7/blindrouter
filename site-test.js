@@ -59,6 +59,13 @@ const near = (a, b) => Math.abs(Number(a) - b) < 1e-9;
   check(pids.length === 1 && none.state === 'unbilled' && !!none.answer && !none.receipt && near(held.credits, 0.999) && near(held.held, 0.001), 'no receipt, no pay: the answer came, the money is only held', [none.state, held.credits, held.held]);
   let back; for (const end = Date.now() + (BILL + 12) * 1000; Date.now() < end; await sleep(500)) { back = await cy.account(); if (near(back.credits, 1)) break; }
   check(near(back.credits, 1) && near(back.held, 0) && back.log.slice(-1)[0].kind === 'back', 'and it comes back when the router\'s time to bill is over', [back.credits, back.held]);
+  // the real AI's chats are counted (no real AI here): a visitor's part, the website's half, the day; and only the host sees or fills it
+  let day = 1; const b2 = require('./real-budget')({ all: 40, each: 3, day: 60, clock: () => day * 864e5 }), use = (k, n) => { let got = 0; for (let i = 0; i < n; i++) if (b2.leftSite() && b2.mine(k)) { b2.take(k); got++; } return got; };
+  const first = [use('ann', 9), use('ben', 9)], many = Array.from({ length: 20 }, (_, i) => use('v' + i, 3)).reduce((s, x) => s + x, 0), show = b2.left(); let phones = 0; while (b2.left()) { b2.take(); phones++; }
+  b2.fill(); const again = use('ann', 9); let rest = 0; while (b2.left()) { b2.take(); rest++; } b2.fill(); const dayOver = b2.left(); day++; const tomorrow = b2.left();
+  check(first.join() === '3,3' && many === 14 && show === 20 && phones === 20 && again === 3 && rest === 17 && dayOver === 0 && tomorrow === 40, 'real AI chats: 3 of 40 for each visitor, half for the website, the show keeps its own, filling up works but never past the day', [first, many, show, phones, again, rest, dayOver, tomorrow]);
+  const fill = async h => { const r = await fetch(BASE + '/api/host', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, h), body: '{"t":"fill"}' }); return [r.status, (await r.json()).real]; };
+  const no = await fill(far), yes = await fill(Object.assign({ 'x-host-code': 'abc-host' }, far)); check(no[0] === 403 && no[1] === undefined && yes[0] === 200 && yes[1] === null, 'only the host can see or fill up the real AI chats', [no, yes]);
   const after = await showOf(); check(before === after && /^ask,0,/.test(after), 'the show next door did not notice', [before, after]);
   check(!/Error|failed|could not/.test(out), 'the server printed no error', out.slice(-300));
   console.log(failed ? '\nFAILED: ' + failed + ' of ' + n + ' checks' : '\nALL ' + n + ' CHECKS PASSED');

@@ -366,20 +366,20 @@ function publish() {
 }
 function tell(chat) { if (chat.person) room.tell(chat.person); }
 
-const REAL_MAX = Number(process.env.REAL_MAX || 150); let realUsed = 0;         // how many chats may go to the real AI from one start to the next. Each is at most 160 letters in and 90 tokens out
+const real = require('./real-budget')({ all: Number(process.env.REAL_MAX || 150), each: Number(process.env.REAL_EACH || 10), day: Number(process.env.REAL_DAY || 1000) });   // how many chats may go to the real AI. Each is at most 160 letters in and 90 tokens out
 // The website (front page, routes, chat, receipts) uses the same routers, notaries and chain as the show, and keeps its own chats apart.
 const shared = { ethers, PROVIDERS, I, METER, HOLD, PRICE, REAL_HOST, zktls: ZKTLS, pick, clean, eth, seen, sleep, kids, newLabel, pledgeText, bodyFor, wordsOf, deliver, onChain, rpc, era: () => era,
-  APP: () => APP(), ROUTER: pid => ROUTER(pid), HELPER: () => HELPER(), VOTE: () => VOTE(), ready: () => !!(S && meterAddr && acct.length), realMax: REAL_MAX, realUsed: () => realUsed, countReal: () => { realUsed++; }, OPTIONS, question };
+  APP: () => APP(), ROUTER: pid => ROUTER(pid), HELPER: () => HELPER(), VOTE: () => VOTE(), ready: () => !!(S && meterAddr && acct.length), real, OPTIONS, question };
 const solo = makeSolo(shared), agents = require('./agent-court')(makeSolo, shared, PORT + 12);   // the agents' cases go to a Kleros court of their own
 // ---- one question: hold the money, send the chat, keep the receipt
 async function ask(who, text, pid) {
   if (S.step !== 'ask' || !S.ready || S.chats.has(who.id)) return;
   const n = S.n, bot = !who.person;
   text = Array.from(clean(text)).slice(0, 160).join('') || 'Hello?';      // by whole letters, so an emoji is never cut in half
-  const open = PROVIDERS.filter(p => !(p.real && (bot || realUsed >= REAL_MAX))).map(p => p.id);   // a pretend phone never costs real money, and the real AI has a fixed number of chats
+  const open = PROVIDERS.filter(p => !(p.real && (bot || !real.left()))).map(p => p.id);   // a pretend phone never costs real money, and the real AI has a fixed number of chats
   if (!open.includes(pid)) pid = open.sort((a, b) => chatsOf(a).length - chatsOf(b).length)[0];
   const label = newLabel(), p = PROVIDERS[pid - 1];
-  if (p.real && ++realUsed === REAL_MAX) console.error('The real AI has had its ' + REAL_MAX + ' chats (REAL_MAX). New chats go to the routers with a pretend AI company.');
+  if (p.real) { real.take(); if (!real.left()) console.error('The real AI has had all its chats. New chats go to the routers with a pretend AI company until the host fills up (F).'); }
   const chat = { id: who.id, name: isRude(who.name) ? 'Guest' : who.name, person: who.person || null, bot, pid, text, state: 'sending', label, key: ethers.id(label),   // key: how the chain names this chat, the fingerprint of the label
                  payTo: ethers.getAddress('0x' + crypto.randomBytes(20).toString('hex')) };   // a fresh address for every chat, so the chain does not link two chats of one person
   S.chats.set(who.id, chat); publish(); tell(chat);
@@ -619,6 +619,7 @@ const app = {
     if (msg.t === 'next') next();
     if (msg.t === 'bots' && S.step === 'ask') addBots(6);
     if (msg.t === 'reset') reset();
+    if (msg.t === 'fill') real.fill();
   },
   // Phones never read the lists of names on the three cards; leaving them out keeps a full room light on weak Wi-Fi.
   phoneView(s) {
@@ -656,8 +657,8 @@ const app = {
     if (req.method === 'POST' && p === '/api/host') {           // the same host buttons for scripts and tests
       if (!h.ctx.host) { h.json(res, { error: 'Host only.' }, 403); return true; }
       h.body(req, res, b => {
-        const done = b.t === 'next' ? next() : b.t === 'reset' ? reset() : b.t === 'bots' ? addBots(Math.max(1, Math.min(60, Number(b.n) || 6)), Number(b.provider) || undefined) : null;
-        Promise.resolve(done).then(() => h.json(res, { ok: true, step: S.step, note: S.note }));
+        const done = b.t === 'next' ? next() : b.t === 'reset' ? reset() : b.t === 'bots' ? addBots(Math.max(1, Math.min(60, Number(b.n) || 6)), Number(b.provider) || undefined) : b.t === 'fill' ? real.fill() : null;
+        Promise.resolve(done).then(() => h.json(res, { ok: true, step: S.step, note: S.note, real: PROVIDERS.some(q => q.real) ? real.view() : null }));
       });
       return true;
     }
@@ -671,9 +672,9 @@ const app = {
   newShow();
   startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public'), frontPage: 'site.html', lostPage: 'site.html', pages: Object.fromEntries(['/home', '/models', '/chat', '/routers', '/activity', '/credits', '/model', '/how', '/agent'].map(p => [p, 'site.html'])) });
   await reset();
-  const real = PROVIDERS.find(p => p.real);
+  const live = PROVIDERS.find(p => p.real);
   console.log(NAME + ' is ready. Big screen: http://127.0.0.1:' + PORT + '/   Local test chain: ' + RPC + '   Contract: ' + meterAddr +
-    '   Receipts (zkTLS): ' + (ZKTLS ? 'on, each router signs with its own key' : 'OFF, so nobody can bill') + '   Real AI: ' + (real ? 'DeepSeek behind ' + real.name : 'none'));
+    '   Receipts (zkTLS): ' + (ZKTLS ? 'on, each router signs with its own key' : 'OFF, so nobody can bill') + '   Real AI: ' + (live ? 'DeepSeek behind ' + live.name : 'none'));
 })().catch(e => { console.error(e); stopAll(); process.exit(1); });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopAll(); process.exit(0); });
 process.on('exit', stopAll);

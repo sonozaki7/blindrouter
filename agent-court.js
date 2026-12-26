@@ -81,7 +81,7 @@ module.exports = function makeAgentCourt(makeSolo, x, port) {   // x: the same t
     acct = await rpc('eth_accounts'); era++;
     const last = Number(BigInt((await rpc('eth_getBlockByNumber', ['latest', false])).timestamp)), ahead = last - Math.floor(Date.now() / 1000);
     if (ahead >= 0) { await rpc('evm_increaseTime', [ahead + 60]); await rpc('evm_mine', []); }                    // the saved copy remembers a moved clock
-    solo = makeSolo(Object.assign({}, x, { rpc, onChain, kleros, era: () => era, ready: () => !gone, realMax: 0, realUsed: () => 0,       // never the real AI
+    solo = makeSolo(Object.assign({}, x, { rpc, onChain, kleros, era: () => era, ready: () => !gone, real: null,       // never the real AI
       HELPER: () => acct[0], APP: () => acct[1], VOTE: () => acct[2], ROUTER: pid => acct[2 + pid] }));
     return solo;
   }
