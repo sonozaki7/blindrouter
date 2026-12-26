@@ -503,7 +503,7 @@ async function next() {
       S.caseId = court.open(question(who), OPTIONS, S.evidence, { seconds: JURY_SECONDS });
       S.step = 'court';
     } else if (S.step === 'court') {
-      if (S.kleros) { S.note = 'Kleros case ' + S.kleros.case + ' is with the jury (stage: ' + S.kleros.stage + ').'; return; }
+      if (S.kleros) { S.note = 'The Kleros case is with the jury (stage: ' + S.kleros.stage + ').'; return; }
       const said = court.close(S.caseId), roomSays = said === OPTIONS[0] ? 1 : 2;   // a tie or an empty room is "not proven": the deposit stays
       if (K) { await appealToKleros(roomSays, n); return; }                      // the room was the first look; Kleros gives the final answer
       await call(VOTE(), 'rule', [S.cheat, roomSays]);
@@ -550,7 +550,7 @@ async function appealToKleros(roomRuling, n) {
   const k = await K.appeal(byRouter ? ROUTER(S.cheat) : HELPER(), S.cheat, question(who), OPTIONS, evidence);
   if (!alive(n)) return;
   S.kleros = { case: k.id, url: k.url, court: K.court, program: K.address, room: roomRuling, by, stage: 'evidence', ruling: null };
-  S.note = 'The room said "' + OPTIONS[roomRuling - 1] + '". ' + by + ' appealed: Kleros case ' + k.id + ' is open.';
+  S.note = 'The room said "' + OPTIONS[roomRuling - 1] + '". ' + by + ' appealed to Kleros (its real court code, on a local copy of its test network).';
   let busy = false;
   const timer = setInterval(async () => {
     if (!alive(n) || S.step !== 'court') return clearInterval(timer);
@@ -563,7 +563,7 @@ async function appealToKleros(roomRuling, n) {
       S.kleros.ruling = look.klerosRuling; S.kleros.stage = 'ruled'; S.ruling = look.finalRuling;
       await settle(n);
       if (!alive(n)) return;
-      S.note = 'Kleros case ' + S.kleros.case + ': ' + (look.klerosRuling ? '"' + OPTIONS[look.klerosRuling - 1] + '"' : 'the jury refused to decide, so the room\'s answer stands') +
+      S.note = 'Kleros, with our test juror: ' + (look.klerosRuling ? '"' + OPTIONS[look.klerosRuling - 1] + '"' : 'the jury refused to decide, so the room\'s answer stands') +
         '. The Kleros court program itself told the contract.';
       publish(); for (const p of room.people.values()) room.tell(p);
     } catch (e) { console.error('watching the Kleros case failed: ' + e.message); }

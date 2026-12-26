@@ -92,7 +92,7 @@
     box.appendChild(link(4, 'Bill', 'The router bills a chat with the fingerprint of its receipt. No receipt, no pay. A bill nobody objects to in ' + t.objectSeconds + ' s can be paid: ' + c.paidFair + ' paid' + (c.unbilled ? ', ' + many(c.unbilled, 'chat') + ' without a receipt' : '') + '.',
       'chain', c.billed, 'chats billed', [['last bill', L.bill], ['last payment', L.collect]], c.billed));
     box.appendChild(link(5, 'Objection', 'Your app compares the bill with its own receipt, and objects when the bill is higher.', 'app', c.objected, 'bills objected', [['last objection', L.object]], c.objected, c.objected));
-    var court = t.kleros ? 'Kleros case ' + t.kleros.case + ' (' + t.kleros.stage + ')' : t.secondLook ? 'The room first, then Kleros on appeal' : 'The room\'s vote';
+    var court = t.kleros ? 'Kleros, on a local copy of its test network (' + t.kleros.stage + ')' : t.secondLook ? 'The room first, then Kleros on appeal' : 'The room\'s vote';
     box.appendChild(link(6, 'Ruling', court + '. The contract takes the answer only from its court address.', 'people', t.ruling == null ? null : t.ruling === 1 ? 'overcharged' : 'not proven', 'the court', [['case', L.openCase], ['ruling', L.rule]], t.ruling != null, t.ruling === 1));
     box.appendChild(link(7, 'Payout', 'Each objected chat gets its held money back and an equal share of half the deposit. The other half is burned, so a router cannot win its deposit back with fake users.',
       'chain', t.each ? c.refunded : null, t.each ? '× ' + t.each + ' test ETH' + (t.burned ? ' · ' + t.burned + ' burned' : '') : 'chats', [['last payout', L.pay]], !!t.each));
@@ -126,8 +126,8 @@
     });
 
     var tr = $('trust'); tr.textContent = '';
-    [['Your app', 'is played by this laptop. The real thing: an open program on your own device.'],
-     ['Router', 'sees who asks, when, the sizes and which AI company. A person can withhold a receipt and so not pay for one chat; the router then refuses the next. This laptop also sends the routers\' bills.'],
+    [['Your app', 'is played by the demo\'s own computer. The real thing: an open program on your own device.'],
+     ['Router', 'sees who asks, when, the sizes and which AI company. A person can withhold a receipt and so not pay for one chat; the router then refuses the next. The demo\'s computer also sends the routers\' bills.'],
      ['AI company', 'reads the chat. It does not see who asked, only the router. Nothing here stops it from keeping what it reads.'],
      ['Account key', 'for the AI company is held by the app in this version. The real thing: the router gives each person a key with a spending limit.'],
      ['Chain', 'shows every bill and tab in public: who paid which router how much. The real thing: anonymous credits, such as zkAPI.'],

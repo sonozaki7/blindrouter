@@ -177,7 +177,7 @@
         var ta = el('textarea'); ta.id = 'ask'; ta.rows = 3; ta.maxLength = 160; ta.placeholder = 'Something you would not want read'; ta.value = draft; ta.setAttribute('aria-label', 'Your question');
         ta.oninput = function () { draft = ta.value; }; main.appendChild(ta);
         var ideas = el('div', 'ideas'); IDEAS.forEach(function (i) { var b = el('button', '', i); b.onclick = function () { draft = i; ta.value = i; }; ideas.appendChild(b); }); main.appendChild(ideas);
-        if (t.open) main.appendChild(el('p', 'note', 'Demo: this laptop plays your app. Do not type real secrets.'));
+        if (t.open) main.appendChild(el('p', 'note', 'Demo: our server plays your app. Do not type real secrets.'));
         main.appendChild(el('p', 'note', 'Three routers. None can read what you write. Tap one to send:'));
         var pick = el('div', 'pick');
         t.providers.forEach(function (p) {

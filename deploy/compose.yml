@@ -1,0 +1,26 @@
+# The public show. It holds no key of anybody: test money, pretend AI companies, and no password but the host code.
+# HOST_CODE comes from the file deploy/.env on the server: https://<address>/?host=<code> opens the big screen that may press the buttons.
+services:
+  blindrouter:
+    image: blindrouter
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    container_name: blindrouter
+    restart: unless-stopped
+    init: false
+    ports: ["127.0.0.1:4395:41160"]
+    environment:
+      PUBLIC_URL: https://blindrouter.qolso.com
+      ROOMKIT_BIND: 0.0.0.0
+      CHEAT: Cedar
+      MAX_PEOPLE: "300"
+      HOST_CODE: ${HOST_CODE:?}
+      COURT: ./kleros-court.mjs            # the appeal goes to the real Kleros court code on a saved copy of its test network
+      KLEROS_COPY: kleros-copy.json
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=512m"]
+    mem_limit: 4g
+    cpus: 5
+    cpu_shares: 256          # everything else on the server goes first
+    pids_limit: 600
+    logging: { options: { max-size: 5m, max-file: "2" } }

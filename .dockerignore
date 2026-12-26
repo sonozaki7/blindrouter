@@ -1,0 +1,15 @@
+node_modules
+.git
+zktls/tlsn-src
+zktls/out/*
+!zktls/out/real-roots.pem
+*.log
+*.state
+deploy/.env
+.env
+BUILD-STATUS.md
+OWNER-DECISIONS.md
+SUBMIT
+PITCH
+old-ui
+threads
