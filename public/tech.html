@@ -41,10 +41,12 @@
   .rt { padding:.45rem 0; border-top:1px solid var(--line); font-size:.86rem; overflow-wrap:anywhere; } .rt:first-child { border-top:0; } .rt .mono { font-size:.76rem; color:var(--soft); }
   .stack { display:grid; gap:1.1rem; min-width:0; }
   @media (max-width:899px) { .grid { grid-template-columns:minmax(0,1fr); } #where { margin-left:0; } .link { grid-template-columns:2rem minmax(0,1fr); } .link .n { grid-column:2; text-align:left; } .link .n small { display:inline; margin-left:.4rem; } }
+  #name img { height:1.25em; width:auto; vertical-align:-.2em; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }   /* the name as text, for screen readers */
 </style>
 </head>
 <body>
-<header><h1><span id="name">BlindRouter</span><i>.</i> <span>under the hood</span></h1><div id="where" class="mono"></div></header>
+<header><h1><span id="name"><img src="/wordmark.svg" alt=""><span class="sr">BlindRouter</span></span> <span>under the hood</span></h1><div id="where" class="mono"></div></header>
 <div class="grid">
   <section class="panel" aria-label="The seven steps"><h2>From promise to payout</h2><div id="links"></div></section>
   <div class="stack">
@@ -81,7 +83,7 @@
   function row(dl, k, v, cls) { dl.appendChild(el('dt', '', k)); dl.appendChild(el('dd', cls || 'mono', v)); }
 
   function draw(t) {
-    $('name').textContent = t.name;
+    if (t.name !== 'BlindRouter') $('name').textContent = t.name;
     $('where').textContent = 'show ' + t.show + ' · ' + t.step + ' · local test chain ' + t.rpc.replace('http://', '') + ' · contract ' + short(t.contract);
     var c = t.counts, L = t.ledger, z = t.zktls, box = $('links'); box.textContent = '';
     box.appendChild(link(1, 'Promise', 'Each router locks ' + Number(t.bond) + ' test ETH and pledges: we cannot read your chat, and we are paid only against its receipt. The pledge names its AI company and the key that signs its receipts.',
