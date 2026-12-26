@@ -3,7 +3,7 @@
 //   Shows 1 to 5 with receipts (zkTLS), then one show with the receipts switched off (ZKTLS=0).
 // It starts its own copy of the show on a free block of ports, with its own local test chain, and stops both at the end. Nothing leaves this laptop.
 const net = require('net'), path = require('path'), fs = require('fs'), os = require('os');
-const { spawn, spawnSync, execSync } = require('child_process');
+const { spawn, spawnSync, execFileSync } = require('child_process');
 const { ethers } = require('ethers');
 const I = new ethers.Interface(JSON.parse(fs.readFileSync(path.join(__dirname, 'chain/Meter.json'), 'utf8')).abi);
 const BIN = path.join(__dirname, 'zktls/tlsn-src/target/release/trip-zktls');
@@ -36,7 +36,7 @@ const tab = async label => (await read('tabs', [ethers.id(label)])).toObject();
 // ---- what really went over the wire, written down by the programs themselves
 const carried = name => { try { return fs.readFileSync(path.join(copies, name + '.carried')).toString('latin1'); } catch (e) { return ''; } };   // every byte that router carried, both directions
 const requests = name => { try { return fs.readFileSync(path.join(copies, name + '-AI.requests'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch (e) { return []; } };
-const program = what => { try { return execSync('pgrep -f "' + what + '"', { encoding: 'utf8' }).trim().split('\n').filter(Boolean); } catch (e) { return []; } };
+const program = what => { try { return execFileSync('pgrep', ['-f', what], { encoding: 'utf8' }).trim().split('\n').filter(Boolean); } catch (e) { return []; } };
 const stop = what => { const p = program(what); p.forEach(pid => process.kill(Number(pid))); return p; };
 const pledgesHold = async cs => (await Promise.all(cs.routers.map(async c => (await read('providers', [c.id])).pledgeHash === ethers.id(cs.promise + ' Sent only to ' + c.host + '. Receipts signed with ' + c.notaryKey)))).every(Boolean);
 const freshShow = async (what, button = 'reset') => { await host({ t: button }); await until(async () => { const t = await trip(); return t.step === 'ask' && t.ready && t.asked === 0 && t.contract !== contract; }, 10000, what); contract = (await trip()).contract; };

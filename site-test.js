@@ -22,7 +22,7 @@ const near = (a, b) => Math.abs(Number(a) - b) < 1e-9;
   const far = { 'x-forwarded-for': '203.0.113.9' };
   check(/site\.js/.test((await get('/', far)).text), 'a visitor from outside gets the website at the front address');
   check(!/site\.js/.test((await get('/')).text) && !/site\.js/.test((await get('/?host=abc-host', far)).text) && !/site\.js/.test((await get('/screen', far)).text), 'this laptop, the private host link and /screen still get the big screen');
-  check((await Promise.all(['/home', '/models', '/model', '/routers', '/chat', '/activity', '/credits', '/how'].map(p => get(p, far)))).every(r => r.status === 200 && /site\.js/.test(r.text)), 'all eight pages of the website open');
+  check((await Promise.all(['/agent', '/home', '/models', '/model', '/routers', '/chat', '/activity', '/credits', '/how'].map(p => get(p, far)))).every(r => r.status === 200 && /site\.js/.test(r.text)), 'all nine pages of the website open');
 
   const ann = visitor(), ben = visitor();
   const [fair, bad] = [await ann.ask(1, SECRET), await ann.ask(3, SECRET)], a = await ann.account();
@@ -39,6 +39,13 @@ const near = (a, b) => Math.abs(Number(a) - b) < 1e-9;
   const b = await ben.account(); check(near(b.credits, 1) && b.log.length === 0 && !b.contract, 'another visitor sees none of this');
   await ben.web('POST', '/api/credits', { method: 'card', amount: 1 });
   const pair = await Promise.all([ben.ask(3, 'one'), ben.ask(3, 'two'), ben.ask(2, 'three')]); check(pair[0].state === 'refunded' && pair[1].state === 'refunded' && pair[2].state === 'paid', 'three chats of one visitor at the same time', pair.map(c => c.state));
+  // a buyer with no human (agent-demo.mjs) objects by itself; one that stays silent pays the padded bill
+  const demo = new Promise(r => { const k = spawn(process.execPath, ['agent-demo.mjs', BASE], { cwd: __dirname }); let t = ''; k.stdout.on('data', d => { t += d; }); k.stderr.on('data', d => { t += d; }); k.on('exit', code => r({ code, t })); });
+  const quiet = visitor(); await quiet.web('POST', '/api/credits', { method: 'card', amount: 1, agent: true });
+  const [ran, silent] = await Promise.all([demo, quiet.ask(3, 'Nobody objects here')]);
+  check(ran.code === 0 && /matches the receipt/.test(ran.t) && /10 times the receipt/.test(ran.t) && /Objected/.test(ran.t) && /Money back, plus \$5\.00/.test(ran.t) && /2 bills checked, 1 overcharge caught, 0 humans/.test(ran.t), 'the agent script pays the honest bill, objects to the padded one and gets its money back', ran);
+  check(silent.state === 'paid' && silent.billed === silent.tokens * 10 && silent.paid === silent.billed, 'a buyer who stays silent pays the padded bill: the objection really is the agent\'s own', silent.state);
+  check((await quiet.web('POST', '/api/object', { id: silent.id })).status === 400 && (await ann.web('POST', '/api/object', { id: bad.id })).status === 404 && (await quiet.web('POST', '/api/object', { id: bad.id })).status === 404, 'too late, or for somebody else\'s chat, an objection is refused');
   const open = (await Promise.all(['/api/state', '/api/routes', '/api/case', '/api/tech', '/api/account'].map(p => get(p, far)))).map(r => r.text).join('');
   check(!open.includes('zebra') && !open.includes(fair.answer) && !open.includes(ann.key), 'no open list shows a chat, an answer or an account number');
   const lost = await get('/nope', far); check(lost.status === 404 && /site\.js/.test(lost.text) && (await get('/nope.js', far)).status === 404, 'a wrong address gets a page with a way back');

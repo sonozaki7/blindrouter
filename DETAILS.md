@@ -80,12 +80,14 @@ The moving picture in `README.md` is one show in 24 seconds, on the big screen a
 
 [blindrouter.qolso.com](https://blindrouter.qolso.com) works like the AI router you know: pick a model, chat, see the bill. Two columns are new: the router's **deposit** and its **record**. Next to every answer stand the bytes the router saw and the receipt. Pick Cedar to be cheated and paid back. **Credits** go into a contract by test card, test USDC or test ETH: all of it is test money.
 
-`solo.js` (server) and `public/site.html`, `site.css`, `site.js` (pages): `/home`, `/models`, `/model?r=1`, `/routers`, `/chat`, `/activity`, `/credits`. Online, a visitor gets it at the front address; this laptop and the private host link get the big screen there, and `/screen` always does. It uses the same routers, notaries, receipts and contract as the show and keeps its own chats apart, so both can run at once.
+`solo.js` (server) and `public/site.html`, `site.css`, `site.js` (pages): `/home`, `/models`, `/model?r=1`, `/routers`, `/chat`, `/activity`, `/credits`, `/how`, `/agent`. Online, a visitor gets it at the front address; this laptop and the private host link get the big screen there, and `/screen` always does. It uses the same routers, notaries, receipts and contract as the show and keeps its own chats apart, so both can run at once.
 
 - Every visitor gets a contract of their own (`chain/src/Meter.sol`) with $1.00 of test credit. 1 credit dollar is 1 test coin of the local test chain.
 - Paying in: a test card (no bank, the server pays the credits in), a play USDC (a coin of our own) with the usual three wallet steps (`chain/src/CreditDesk.sol`), or test ETH counted as $1 each. The server signs for the visitor's test wallet. Paying out: the contract's own `withdraw`.
 - The jury is a stand-in: a few lines of code that get the billed and the shown number and nothing else.
 - `/home?fresh=1` forgets the account and the chats of this browser and starts anew.
+
+**The agent** (`/agent`, or `node agent-demo.mjs [address]`): a buyer with no human. It is a small program with fixed rules, `public/agent.js`, the same file on the page and in the terminal. It opens its own account, reads the token count out of each signed receipt, and objects by `POST /api/object`. For such an account the website does not object by itself: a buyer who stays silent for 15 seconds pays the padded bill, and `site-test.js` checks that too. The website checks the signature on the receipt and signs for the agent's test wallet. The jury there is the same small stand-in program.
 
 ## What is real and what is a stand-in
 
@@ -107,7 +109,7 @@ The moving picture in `README.md` is one show in 24 seconds, on the big screen a
     node meter-test.js     # the contract refuses every wrong or out-of-order call
     node audit-test.js     # an outside auditor rebuilds the case from the chain alone, and catches lies
     ./zktls/run.sh         # one receipt made and checked, and forgeries refused
-    node site-test.js      # the website: credits in and out, an honest bill, a padded bill
+    node site-test.js      # the website: credits in and out, an honest bill, a padded bill, the agent
     node credit-test.js    # play USDC turns into credits, wrong payments are refused
     node public-test.js    # what a visitor could do if the show had a public web address
     node fullroom.js       # 150 phones at once

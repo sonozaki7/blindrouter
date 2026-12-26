@@ -668,7 +668,7 @@ const app = {
   await startChain();
   await startCompanies();
   newShow();
-  startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public'), frontPage: 'site.html', lostPage: 'site.html', pages: Object.fromEntries(['/home', '/models', '/chat', '/routers', '/activity', '/credits', '/model', '/how'].map(p => [p, 'site.html'])) });
+  startRoom({ port: PORT, app, publicDir: path.join(__dirname, 'public'), frontPage: 'site.html', lostPage: 'site.html', pages: Object.fromEntries(['/home', '/models', '/chat', '/routers', '/activity', '/credits', '/model', '/how', '/agent'].map(p => [p, 'site.html'])) });
   await reset();
   const real = PROVIDERS.find(p => p.real);
   console.log(NAME + ' is ready. Big screen: http://127.0.0.1:' + PORT + '/   Local test chain: ' + RPC + '   Contract: ' + meterAddr +

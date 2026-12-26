@@ -27,9 +27,9 @@ A **router** is a company that passes your chat to an AI company; a **token** is
 
 ## The same idea in other fields
 
-These are ideas, not built. The trick is general: a middleman carries private data, cannot read it, and is paid by use against a receipt that shows how much and never what.
+Only the first has a small working demo; the others are ideas. The trick is general: a middleman carries private data, cannot read it, and is paid by use against a receipt that shows how much and never what.
 
-- **AI agents** (programs that act for you). They start to spend money by themselves, and at thousands of small paid calls nobody reads the invoices. With a receipt per call, an agent could check every bill, object by itself and be paid back from the deposit.
+- **AI agents** (programs that act for you). They start to spend money by themselves, and at thousands of small paid calls nobody reads the invoices. With a receipt per call, a program can check every bill, object by itself and be paid back from the deposit. [Watch one do it](https://blindrouter.qolso.com/agent), or run it: `node agent-demo.mjs https://blindrouter.qolso.com`
 - **Health and longevity.** Health questions are among the most private things people ask an AI, and a leak cannot be undone. A health app could bill by use without ever holding the medical text: the one who knows your name never sees your question.
 - **Help paid by an employer.** A company pays for a legal or mental-health chatbot for its staff. It would see the bill, never the chats.
 - **Any service sold by use through a reseller** (search, translation, speech to text, maps). Today you take the reseller's count on trust. The receipt would stop it from padding the bill.
