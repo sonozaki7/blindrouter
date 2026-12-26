@@ -11,7 +11,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let PORT = 0, child = null, out = '', failed = 0, n = 0, contract = null, acct = [], copies = null;   // copies: the folder where routers and AI companies write what they really carried and got (COPIES, see company.js)
 const check = (ok, what, extra) => { n++; console.log((ok ? '  ok    ' : '  FAIL  ') + what + (ok || extra === undefined ? '' : '   -> ' + JSON.stringify(extra, (k, v) => typeof v === 'bigint' ? String(v) : v))); if (!ok) failed++; };
 const isFree = p => new Promise(r => { const s = net.createServer(); s.once('error', () => r(false)); s.listen(p, '127.0.0.1', () => s.close(() => r(true))); });
-const freePort = async () => { for (const b of [41300, 41320, 41340, 41360]) { let ok = true; for (let i = 0; i < 12 && ok; i++) ok = await isFree(b + i); if (ok) return b; } throw new Error('no free block of 12 ports'); };   // a show needs 12 ports in a row
+const freePort = async () => { for (const b of [41520, 41540, 41560]) { let ok = true; for (let i = 0; i < 12 && ok; i++) ok = await isFree(b + i); if (ok) return b; } throw new Error('no free block of 12 ports'); };   // a show needs 12 ports in a row
 const web = async (method, p, body) => { const r = await fetch('http://127.0.0.1:' + PORT + p, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
 const host = t => web('POST', '/api/host', t);
 const state = async () => (await web('GET', '/api/state')).json;

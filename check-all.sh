@@ -5,6 +5,8 @@
 # Checks that do not disturb each other run side by side; the full room runs alone, because it measures time.
 # Each check starts its own copy of what it needs on its own ports and stops it again. Nothing leaves this laptop, and the real AI
 # company is never used. One exception: the Kleros check reads the public Kleros test network once, to make its local copy.
+# Ports, so that no two checks that run side by side can meet: browser walk 41160, Kleros 41180, room and sizes 41190 to 41236, zkTLS 41250,
+# contract 41301 to 41340, auditor 41440 to 41455, public address 41460 to 41511, whole shows 41520 to 41571.
 cd "$(dirname "$0")"
 unset REAL DEEPSEEK_API_KEY
 export PATH="$HOME/.foundry/bin:$HOME/.cargo/bin:$PATH"
