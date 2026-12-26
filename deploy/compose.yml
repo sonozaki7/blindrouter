@@ -1,4 +1,5 @@
-# The public show. It holds no key of anybody: test money, pretend AI companies, and no password but the host code.
+# The public show, with test money. The file deploy/key.env (never in git) may hold DEEPSEEK_API_KEY=...: then the real DeepSeek is behind Alder.
+# Without that file every AI company is a scripted stand-in.
 # HOST_CODE comes from the file deploy/.env on the server: https://<address>/?host=<code> opens the big screen that may press the buttons.
 services:
   blindrouter:
@@ -8,7 +9,10 @@ services:
     restart: unless-stopped
     init: false
     ports: ["127.0.0.1:4395:41160"]
+    env_file: [{ path: key.env, required: false }]
     environment:
+      REAL: Alder
+      REAL_MAX: "300"          # most real chats from one start to the next: a few cents
       PUBLIC_URL: https://blindrouter.qolso.com
       ROOMKIT_BIND: 0.0.0.0
       CHEAT: Cedar

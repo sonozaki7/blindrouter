@@ -28,3 +28,5 @@ BUILD-STATUS.md
 OWNER-DECISIONS.md
 # the private link that lets the owner press the buttons of the online show
 HOST-LINK.txt
+# the account key of the online show
+deploy/key.env
